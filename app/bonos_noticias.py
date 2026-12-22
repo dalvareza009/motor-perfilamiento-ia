@@ -14,9 +14,9 @@ ya usa el motor para LinkedIn/Facebook/X:
 
 El analisis usa el modelo local via ``app.ollama_client`` (Ollama
 ``qwen3:4b-instruct`` si no hay LLM_BASE_URL; el LLM entrenado entrara
-despues solo cambiando el .env). El prompt semanal deriva del
-``Prompt bonos viales.docx``: solo titulares/metadatos del Excel, sin
-abrir enlaces, sin inventar, y "sin evidencia suficiente" es valido.
+despues solo cambiando el .env). El analisis semanal usa los titulares,
+los metadatos y el contenido leido de cada noticia, sin inventar datos,
+y "sin evidencia suficiente" es un resultado valido.
 
 Salida: misma estructura del notebook (Resumen, Noticias_por_bono,
 Noticias_unicas, Consultas) + hoja Resumen_semanal, en

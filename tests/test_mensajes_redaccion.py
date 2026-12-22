@@ -1,6 +1,6 @@
 """Pruebas del prompt de mensajes (sin BD ni Ollama).
 
-Ejecutar:  python -m tests.test_mensajes_prompt
+Ejecutar:  python -m tests.test_mensajes_redaccion
 """
 from app.mensajes import ESLOGANES, _prompt, condicion_general
 
