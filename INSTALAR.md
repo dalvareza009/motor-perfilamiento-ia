@@ -1,6 +1,6 @@
 # Motor de perfilamiento IA — instalación en otro computador
 
-Guía para dejar el motor igual que en el PC de origen: panel, segmentos, clientes, asistente, borradores, conocimiento, perfiles públicos y scraping con Chrome (Facebook, Instagram, LinkedIn y X).
+Guía para dejar el motor igual que en el PC de origen: panel, segmentos, clientes, asistente, borradores, conocimiento, perfiles públicos y scraping con Chrome (LinkedIn, Facebook, Instagram, X, Substack y Reddit).
 
 El zip **no trae** `.env`, cookies ni sesiones de Chrome. Esas se crean aquí.
 
@@ -132,7 +132,7 @@ Dejar esa ventana abierta. En **Google Chrome** entrar a http://127.0.0.1:8000
 
 ## 6. Scraping (primera vez en este PC)
 
-Las sesiones de Facebook, Instagram, LinkedIn y X **no van en el zip**. Hay que entrar otra vez en este computador:
+Las sesiones de LinkedIn, Facebook, Instagram, X, Substack y Reddit **no van en el zip**. Hay que entrar otra vez en este computador:
 
 1. Menú → **Perfiles públicos**.
 2. Pegar una URL, Extraer lote o Página Facebook.
@@ -143,14 +143,18 @@ A partir de ahí las cookies quedan en este PC (`*_cookies.json` y `chrome_*_pro
 
 El botón Extraer de vercel.app **no** abre el Chrome de este PC. Extraer siempre desde http://127.0.0.1:8000.
 
+Si una vista de actividad de LinkedIn queda en blanco, el motor espera unos segundos y sigue con el perfil. No se queda parado varios minutos.
+
 ---
 
 ## Qué queda instalado
 
 - Panel, segmentos, clientes, asistente, borradores, conocimiento, duplicados, auditoría.
 - Perfiles públicos: personas autorizadas, lote de URLs, perfiles generales, páginas de seguros (MAPFRE y otras).
-- Scraping: ficha, publicaciones completas («ver más»), familia etiquetada, bios y captions, seguidores e intereses, nota si hay otra red ligada.
-- Revisión de hechos, revisión de contenido, seguidores e intereses.
+- Scraping en LinkedIn, Facebook, Instagram, X, Substack y Reddit: ficha, publicaciones (con las fotos de LinkedIn), familia, bios y captions, seguidores e intereses.
+- La ficha se muestra por apartados: trabajo, experiencia, estudios (cada uno en su renglón), estado civil, familia, de dónde es y dónde vive, edad y contacto. Seguidores, mensajes, comentarios y publicaciones no se mezclan ahí.
+- Trabajo, estudios, estado civil, origen, dónde vive y edad, cuando el texto lo dice con claridad, quedan aprobados solos. Gustos, a quién sigue, publicaciones, cursos, salario y productos sugeridos siguen para revisión.
+- El asistente también responde por personas a las que ya se les hizo scraping y que todavía no están en la lista de clientes.
 - Los hechos se guardan aunque la URL no esté en Personas autorizadas.
 
 ---
@@ -171,6 +175,6 @@ El botón Extraer de vercel.app **no** abre el Chrome de este PC. Extraer siempr
 ## Qué no va en el zip (a propósito)
 
 - `.env` y claves
-- Cookies: `linkedin_cookies.json`, `facebook_cookies.json`, `instagram_cookies.json`, `x_cookies.json`
+- Cookies: `linkedin_cookies.json`, `facebook_cookies.json`, `instagram_cookies.json`, `x_cookies.json`, `substack_cookies.json`, `reddit_cookies.json`
 - Carpetas `chrome_*_profile`
 - `data/perfiles_autorizados.json` de otro equipo (aquí se crea desde `data/perfiles_autorizados.ejemplo.json`)

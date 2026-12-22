@@ -1,0 +1,125 @@
+{
+  "name": "Monitor semanal de bonos viales",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 1 · Activación desde el motor\nEste flujo lo dispara el motor de perfilamiento al terminar el scraping semanal de bonos (POST con el análisis del modelo local `bonos-viales` y el Excel en base64).\n\n**En el motor (.env):**\n`BONOS_N8N_WEBHOOK_URL=<URL de producción de este webhook>`\n\nActiva el flujo (toggle *Active*) y usa la **Production URL**, no la de prueba.",
+        "height": 300,
+        "width": 460,
+        "color": 4
+      },
+      "id": "0cdb6606-7b88-4caa-90bf-e9a001fc393d",
+      "name": "Cómo se activa",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "bonos-semanales",
+        "responseMode": "onReceived",
+        "options": {},
+        "responseCode": 200
+      },
+      "id": "5f54a02c-45e9-42b2-a5fc-69a43d114035",
+      "name": "Webhook bonos",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        480,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// El Webhook de n8n envuelve el payload en .body: desenvolver primero.\nconst entrada = $input.first().json;\nconst d = entrada.body ?? entrada;\nconst esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;');\nconst porBono = Array.isArray(d.por_bono) ? d.por_bono : [];\nconst relevantes = porBono.filter(p => p.nivel === 'relevante');\nconst lineas = [], filas = [];\nfor (const p of porBono) {\n  lineas.push(`- ${p.codigo} · ${p.nivel}: ${p.que_cambio || ''} Por qué importa: ${p.por_que_importa || ''}`);\n  for (const ev of (p.evidencias || []).slice(0,3)) lineas.push(`    Evidencia: ${ev}`);\n  filas.push(`<tr><td><b>${esc(p.codigo)}</b></td><td>${esc(p.nivel)}</td><td>${esc(p.que_cambio)}</td><td>${esc(p.por_que_importa)}</td><td>${esc(p.proximo_hito || 'No consta')}</td></tr>`);\n}\nconst preguntas = (d.preguntas_pendientes || []).map(q => `<li>${esc(q)}</li>`).join('');\nconst texto = [\n  `Monitor semanal de bonos viales — ${d.inicio} a ${d.fin}`, '',\n  d.resumen_ejecutivo || '', '',\n  relevantes.length ? 'Señales relevantes para el pago a los tenedores:' : 'Esta semana no se encontró nada relevante para los activos de la empresa (sin evidencia suficiente o solo contexto). El detalle completo va en el Excel adjunto:', '',\n  ...lineas, '',\n  `Noticias únicas: ${d.metricas?.noticias_unicas ?? 0} · Relaciones noticia-bono: ${d.metricas?.relaciones ?? 0} · Consultas: ${JSON.stringify(d.metricas?.consultas ?? {})}`,\n  `Análisis sobre titulares y, cuando el scraper pudo abrirlos, cuerpos de artículo del Excel (fuente: ${d.fuente_analisis || ''}).`,\n  'Va adjunto el Excel con Resumen, Noticias_por_bono, Noticias_unicas, Consultas y Resumen_semanal.'\n].join('\\n');\nconst html = `<h2>Monitor semanal de bonos viales · ${esc(d.inicio)} a ${esc(d.fin)}</h2>\n<p>${d.hay_relevancia ? '<b>Hay señales relevantes</b>' : '<b>Sin nada relevante esta semana</b>'}</p>\n<p>${esc(d.resumen_ejecutivo)}</p>\n<table border=\"1\" cellspacing=\"0\" cellpadding=\"6\" style=\"border-collapse:collapse;font-family:Arial;font-size:13px\">\n<tr><th>Bono</th><th>Nivel</th><th>Qué cambió</th><th>Por qué importa para el pago</th><th>Próximo hito</th></tr>${filas.join('')}</table>\n${preguntas ? `<h3>Preguntas pendientes</h3><ul>${preguntas}</ul>` : ''}\n<p style=\"font-size:12px;color:#555\">Noticias únicas: ${d.metricas?.noticias_unicas ?? 0} · Relaciones: ${d.metricas?.relaciones ?? 0} · Análisis con el modelo local de bonos sobre lo recolectado por el scraper (fuente: ${esc(d.fuente_analisis)}). Excel adjunto: ${esc(d.excel_nombre)}</p>`;\nconst out = { json: {\n  destino: d.destino, asunto: d.asunto_sugerido || `Monitor semanal de bonos viales · ${d.inicio} a ${d.fin}`,\n  texto, html, hay_relevancia: !!d.hay_relevancia\n}};\nif (d.excel_base64) {\n  out.binary = { excel: { data: d.excel_base64,\n    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',\n    fileName: d.excel_nombre || 'Noticias_bonos_viales.xlsx' } };\n}\nreturn [out];"
+      },
+      "id": "21da75b0-a734-4c3d-a690-6baab60cdd3b",
+      "name": "Condensar información",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "",
+        "toEmail": "={{ $json.destino }}",
+        "subject": "={{ $json.asunto }}",
+        "emailFormat": "html",
+        "options": {
+          "appendAttribution": false,
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {
+                "property": "excel"
+              }
+            ]
+          }
+        },
+        "html": "={{ $json.html }}",
+        "text": "={{ $json.texto }}"
+      },
+      "id": "4e1728c9-e4e3-4d10-b14b-ad7eb3ef8df5",
+      "name": "Enviar correo",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        980,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2 · Credenciales del correo (una sola vez)\nEn **Enviar correo** elige/crea tu credencial:\n\n- **Microsoft Outlook (recomendado en M365):** puedes reemplazar este nodo por el nodo *Microsoft Outlook* con OAuth2 (sin contraseña de aplicación).\n- **SMTP:** servidor `smtp.office365.com`, puerto 587, STARTTLS — solo si TI habilitó SMTP AUTH en tu buzón.\n\nEl remitente debe ser tu correo; el destinatario llega en el payload (`destino`).\n\n## 3 · Qué hace el Code\nCondensa `por_bono` en texto + tabla HTML y convierte `excel_base64` en el adjunto binario `excel`.",
+        "height": 340,
+        "width": 460,
+        "color": 5
+      },
+      "id": "e0245815-b765-45c5-82fe-993c8b165b19",
+      "name": "Configurar correo",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        700,
+        420
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook bonos": {
+      "main": [
+        [
+          {
+            "node": "Condensar información",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Condensar información": {
+      "main": [
+        [
+          {
+            "node": "Enviar correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveExecutionProgress": true
+  },
+  "staticData": null,
+  "pinData": {}
+}

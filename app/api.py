@@ -25,7 +25,8 @@ from psycopg2 import sql
 from pydantic import BaseModel, ConfigDict, Field
 
 from app import tareas  # noqa: I001  (primero: instala la captura de lo que imprimen los comandos)
-from app import (asesor, conocimiento, contenido, deduplicacion, embeddings, facebook_pagina, governance,
+from app import (asesor, bonos_agenda, bonos_catalogo, bonos_correo, bonos_n8n, bonos_noticias, ciber_agenda, ciber_catalogo, ciber_n8n, ciber_vuln, conocimiento, contenido, deduplicacion, embeddings,
+                 facebook_pagina, governance, juridico_agenda, juridico_catalogo, juridico_correo, juridico_n8n, juridico_normas,
                  ingesta_actividad, ingesta_linkedin, ingesta_perfiles, ingesta_web, mensajes, ollama_client,
                  perfil_redes, perfiles_catalogo, redes_seguidas, runtime_nube, segmentos, sesion_token,
                  vectorizar)
@@ -37,7 +38,7 @@ runtime_nube.materializar_cookies()
 FRONT = Path(__file__).resolve().parents[1] / "frontend"
 ESTADOS_MENSAJE = ["borrador", "requiere_revision", "aprobado", "enviado", "descartado"]
 
-app = FastAPI(title="Motor de perfilamiento IA", docs_url="/api/docs", openapi_url="/api/openapi.json")
+app = FastAPI(title="Agente-Web Scraping", docs_url="/api/docs", openapi_url="/api/openapi.json")
 
 
 @app.on_event("startup")
@@ -47,6 +48,40 @@ def _cargar_perfiles_catalogo():
         perfiles_catalogo.persistir()
     except Exception as e:
         print(f"Catálogo perfiles 2026 no se pudo guardar: {e}")
+    bonos_agenda.registrar_lanzador(_lanzar_bonos_agenda)
+    bonos_agenda.iniciar()
+    ciber_agenda.registrar_lanzador(_lanzar_ciber_agenda)
+    ciber_agenda.iniciar()
+    juridico_agenda.registrar_lanzador(_lanzar_juridico_agenda)
+    juridico_agenda.iniciar()
+
+
+def _lanzar_bonos_agenda(agenda):
+    datos = PedidoBonos(dias=int(agenda.get("dias_ventana") or 7),
+                        enviar_correo=bool(agenda.get("enviar_correo", True)))
+    tareas.lanzar("bonos_noticias",
+                  f"Agenda semanal · {agenda.get('dia_nombre', 'programada')}",
+                  agenda.get("ultimo_usuario") or "agenda",
+                  _correr_bonos, datos, {"usuario": "agenda", "rol": "bonos"})
+
+
+def _lanzar_ciber_agenda(agenda):
+    datos = PedidoCiber(horas_ventana=int(agenda.get("horas_ventana") or 24),
+                        categoria_id=(agenda.get("categoria_id") or None),
+                        enviar_correo=bool(agenda.get("enviar_correo", True)))
+    tareas.lanzar("ciber_vuln",
+                  "Agenda ciber · corrida del día",
+                  agenda.get("ultimo_usuario") or "agenda",
+                  _correr_ciber, datos, {"usuario": "agenda", "rol": "ciber"})
+
+
+def _lanzar_juridico_agenda(agenda):
+    datos = PedidoJuridico(horas_ventana=int(agenda.get("horas_ventana") or 168),
+                           enviar_correo=bool(agenda.get("enviar_correo", True)))
+    tareas.lanzar("juridico_normas",
+                  "Agenda jurídica · vigilancia normativa",
+                  agenda.get("ultimo_usuario") or "agenda",
+                  _correr_juridico, datos, {"usuario": "agenda", "rol": "juridico"})
 
 
 # ------------------------------------------------------------------ errores legibles para la interfaz
@@ -129,9 +164,12 @@ def ingresar(datos: Ingreso):
     rol = datos.rol.strip().lower()
     if rol not in governance.PERMISOS:
         raise HTTPException(400, f"Rol no válido. Opciones: {', '.join(governance.PERMISOS)}.")
-    esperada = os.getenv("DEMO_CLAVE") or ""
-    if esperada and datos.clave != esperada:
-        raise HTTPException(401, "Clave de acceso incorrecta.")
+    # Financiero y Ciberseguridad no tienen roles ni clave: entrada directa.
+    # Mercadeo sí: exige DEMO_CLAVE solo si el servidor la tiene configurada.
+    if rol not in ("financiero", "ciber", "bonos", "juridico"):
+        esperada = os.getenv("DEMO_CLAVE") or ""
+        if esperada and datos.clave != esperada:
+            raise HTTPException(401, "Clave de acceso incorrecta.")
     token = sesion_token.emitir(datos.usuario.strip(), rol)
     SESIONES[token] = {"usuario": datos.usuario.strip(), "rol": rol}
     return {"token": token, **SESIONES[token], "permisos": _permisos(rol)}
@@ -629,6 +667,750 @@ def cancelar_tarea(id_tarea: str, s=Depends(sesion)):
         return {"ok": True, "tarea": t.vista()}
     tareas.marcar_cancelada(t)
     return {"ok": True, "tarea": t.vista()}
+
+
+# ------------------------------------------------------------------ monitor de bonos viales
+# Vista y endpoints SOLO para el rol «Consultas bonos» (rol "bonos"): es el
+# unico rol con el permiso admin_bonos (ya ni el administrador lo tiene).
+# Cualquier nombre de usuario puede usarlo (sin clave propia). El boton manual
+# sigue disponible; la agenda (dia + hora, hora de Colombia) lanza la misma
+# corrida una vez por semana si el motor esta encendido. Selenium + modelo
+# local + webhook de n8n.
+def _exigir_bonos(s):
+    exigir(s, "admin_bonos")
+
+
+class PedidoBonos(BaseModel):
+    dias: int = Field(default=7, ge=1, le=366)
+    enviar_correo: bool = True
+    limite_consultas: int | None = Field(default=None, ge=1, le=500)
+    max_articulos: int = Field(default=20, ge=0, le=60)
+    # Periodo: semana (dias) | dia | mes | rango
+    modo: str | None = Field(default="semana")
+    fecha: str | None = None
+    anio: int | None = Field(default=None, ge=2000, le=2100)
+    mes: int | None = Field(default=None, ge=1, le=12)
+    inicio: str | None = None
+    fin: str | None = None
+    categoria_id: str | None = "viales"
+
+
+def _resultado_fallido(datos, error):
+    from datetime import datetime as _dt
+    try:
+        inicio, fin = bonos_noticias.resolver_periodo(
+            dias=datos.dias, inicio=datos.inicio, fin=datos.fin, modo=datos.modo,
+            fecha=datos.fecha, anio=datos.anio, mes=datos.mes)
+    except Exception:
+        from datetime import date as _date, timedelta as _td
+        fin = _date.today()
+        inicio = fin - _td(days=max(1, datos.dias) - 1)
+    carpeta = bonos_noticias.CARPETA_SALIDA / f"{inicio}_a_{fin}_FALLIDA_{_dt.now():%Y%m%d_%H%M%S}"
+    carpeta.mkdir(parents=True, exist_ok=True)
+    return {"inicio": str(inicio), "fin": str(fin), "excel": str(carpeta / "sin_excel.xlsx"),
+            "carpeta": str(carpeta), "categoria_id": datos.categoria_id or "viales",
+            "generado_en": _dt.now().isoformat(timespec="seconds"),
+            "analisis": {"corrida_fallida": True, "hay_relevancia": False, "por_bono": {},
+                         "preguntas_pendientes": [], "fuente": "error",
+                         "resumen_ejecutivo": f"La corrida de scraping FALLO y no genero Excel: "
+                                              f"{type(error).__name__}: {error}. Repite la corrida "
+                                              "con el boton manual de la vista de bonos."}}
+
+
+def _correr_bonos(tarea, datos, sesion_datos):
+    # Toda corrida, manual o programada, termine bien o mal, debe enviar correo.
+    try:
+        resultado = bonos_noticias.ejecutar(
+            dias=datos.dias, limite_consultas=datos.limite_consultas, tarea=tarea,
+            max_articulos=datos.max_articulos, inicio=datos.inicio, fin=datos.fin,
+            modo=datos.modo, fecha=datos.fecha, anio=datos.anio, mes=datos.mes,
+            categoria_id=datos.categoria_id or "viales")
+    except Exception as e:
+        print(f"La corrida fallo: {type(e).__name__}: {e}. Se avisa por correo igualmente.")
+        correo = bonos_n8n.entregar_siempre(_resultado_fallido(datos, e))
+        print(f"Entrega: {correo['motivo']}")
+        raise
+    correo = bonos_n8n.entregar_siempre(resultado)
+    print(f"Entrega: {correo['motivo']}")
+    try:
+        governance.registrar(sesion_datos["usuario"], sesion_datos["rol"], "admin_bonos",
+                             {"origen": "web", "dias": datos.dias, "correo": correo["enviado"],
+                              "categoria": datos.categoria_id},
+                             resultado["analisis"].get("noticias_unicas", 0))
+    except Exception:
+        pass
+    return {**resultado, "correo": correo}
+
+
+class AgendaBonos(BaseModel):
+    activo: bool = False
+    dia: int = Field(default=0, ge=0, le=6)
+    hora: int = Field(default=8, ge=0, le=23)
+    minuto: int = Field(default=0, ge=0, le=59)
+    enviar_correo: bool = True
+    dias_ventana: int = Field(default=7, ge=1, le=31)
+
+
+@app.get("/api/bonos/agenda")
+def bonos_agenda_ver(s=Depends(sesion)):
+    _exigir_bonos(s)
+    return bonos_agenda.vista()
+
+
+@app.put("/api/bonos/agenda")
+def bonos_agenda_guardar(datos: AgendaBonos, s=Depends(sesion)):
+    _exigir_bonos(s)
+    actual = bonos_agenda.leer()
+    actual.update(datos.model_dump())
+    actual["ultimo_usuario"] = s["usuario"]
+    # Cambiar dia u hora no debe bloquear la corrida de esta semana si aun no toco.
+    if not datos.activo:
+        actual["ultima_semana"] = ""
+    bonos_agenda.guardar(actual)
+    return bonos_agenda.vista()
+
+
+@app.get("/api/bonos/estado")
+def bonos_estado(s=Depends(sesion)):
+    _exigir_bonos(s)
+    catalogo = bonos_catalogo.vista()
+    dest = bonos_correo.leer_destinatarios()
+    return {"destino": bonos_correo.destino(), "destinatarios": dest,
+            "correo_configurado": bonos_n8n.webhook_configurado(),
+            "transporte": "outlook", "n8n_configurado": bonos_n8n.webhook_configurado(),
+            "modelo": bonos_noticias.modelo_bonos(),
+            "catalogo": catalogo,
+            "bonos": [{"codigo": b["codigo"], "bono": b["bono"], "isin": b["isin"],
+                       "vencimiento": b["vencimiento"], "margen_uvr_pct": b["margen_uvr_pct"]}
+                      for b in (next((c["bonos"] for c in catalogo["categorias"] if c["id"] == "viales"), []))],
+            "ultimo": bonos_noticias.leer_ultimo()}
+
+
+class DestinatariosBonos(BaseModel):
+    lista: list[str] = []
+    activos: list[str] = []
+
+
+@app.get("/api/bonos/destinatarios")
+def bonos_destinatarios_ver(s=Depends(sesion)):
+    _exigir_bonos(s)
+    return bonos_correo.leer_destinatarios()
+
+
+@app.put("/api/bonos/destinatarios")
+def bonos_destinatarios_guardar(datos: DestinatariosBonos, s=Depends(sesion)):
+    _exigir_bonos(s)
+    return bonos_correo.guardar_destinatarios(datos.model_dump())
+
+
+@app.get("/api/bonos/catalogo")
+def bonos_catalogo_ver(s=Depends(sesion)):
+    _exigir_bonos(s)
+    return bonos_catalogo.vista()
+
+
+class CategoriaIn(BaseModel):
+    id: str | None = None
+    nombre: str
+    descripcion: str = ""
+    palabras_clave: list[str] | None = None
+
+
+class BonoIn(BaseModel):
+    codigo: str
+    bono: str
+    emisor: str = ""
+    concesionaria: str = ""
+    vencimiento: str = ""
+    margen_uvr_pct: float = 0
+    isin: str = ""
+    alias: list[str] = []
+    alias_titular: list[str] = []
+    fuertes: list[str] = []
+    agencias: list[str] = ["Fitch"]
+    palabras_clave: list[str] = []
+    consulta_adicional: str | None = None
+    nombre_calificacion: str | None = None
+
+
+class PalabraClaveIn(BaseModel):
+    texto: str
+    alcance: str = "global"  # global | categoria | bono
+    categoria_id: str | None = None
+    codigo_bono: str | None = None
+
+
+class PalabrasClaveLista(BaseModel):
+    palabras_clave: list[str]
+    alcance: str = "global"
+    categoria_id: str | None = None
+    codigo_bono: str | None = None
+
+
+@app.post("/api/bonos/categorias")
+def bonos_categoria_crear(datos: CategoriaIn, s=Depends(sesion)):
+    _exigir_bonos(s)
+    try:
+        return bonos_catalogo.upsert_categoria(datos.nombre, datos.descripcion, datos.id, datos.palabras_clave)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.delete("/api/bonos/categorias/{cat_id}")
+def bonos_categoria_borrar(cat_id: str, s=Depends(sesion)):
+    _exigir_bonos(s)
+    try:
+        return bonos_catalogo.eliminar_categoria(cat_id)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/bonos/categorias/{cat_id}/bonos")
+def bonos_bono_guardar(cat_id: str, datos: BonoIn, s=Depends(sesion)):
+    _exigir_bonos(s)
+    try:
+        return bonos_catalogo.upsert_bono(cat_id, datos.model_dump())
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.delete("/api/bonos/categorias/{cat_id}/bonos/{codigo}")
+def bonos_bono_borrar(cat_id: str, codigo: str, s=Depends(sesion)):
+    _exigir_bonos(s)
+    try:
+        return bonos_catalogo.eliminar_bono(cat_id, codigo)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/bonos/palabras-clave")
+def bonos_kw_agregar(datos: PalabraClaveIn, s=Depends(sesion)):
+    _exigir_bonos(s)
+    try:
+        return bonos_catalogo.agregar_palabra_clave(
+            datos.texto, datos.alcance, datos.categoria_id, datos.codigo_bono)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.delete("/api/bonos/palabras-clave")
+def bonos_kw_quitar(datos: PalabraClaveIn, s=Depends(sesion)):
+    _exigir_bonos(s)
+    try:
+        return bonos_catalogo.quitar_palabra_clave(
+            datos.texto, datos.alcance, datos.categoria_id, datos.codigo_bono)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.put("/api/bonos/palabras-clave")
+def bonos_kw_reemplazar(datos: PalabrasClaveLista, s=Depends(sesion)):
+    _exigir_bonos(s)
+    try:
+        if datos.alcance == "global":
+            return bonos_catalogo.set_palabras_clave_globales(datos.palabras_clave)
+        if datos.alcance == "categoria":
+            return bonos_catalogo.set_palabras_clave_categoria(datos.categoria_id, datos.palabras_clave)
+        if datos.alcance == "bono":
+            return bonos_catalogo.set_palabras_clave_bono(
+                datos.categoria_id, datos.codigo_bono, datos.palabras_clave)
+        raise ValueError("Alcance invalido.")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/bonos/ejecutar")
+def bonos_ejecutar(datos: PedidoBonos, s=Depends(sesion)):
+    _exigir_bonos(s)
+    cat = datos.categoria_id or "viales"
+    if datos.modo == "dia" and datos.fecha:
+        desc = f"Monitor bonos ({cat}) · dia {datos.fecha}"
+    elif datos.modo == "mes" and datos.anio and datos.mes:
+        desc = f"Monitor bonos ({cat}) · {datos.anio}-{datos.mes:02d}"
+    elif datos.modo == "rango" and datos.inicio and datos.fin:
+        desc = f"Monitor bonos ({cat}) · {datos.inicio} a {datos.fin}"
+    else:
+        desc = f"Monitor bonos ({cat}) · ultimos {datos.dias} dia(s)"
+    t = tareas.lanzar("bonos_noticias", desc, s["usuario"], _correr_bonos, datos, dict(s))
+    return {"tipo": "tarea", "tarea": t.vista()}
+
+
+@app.get("/api/bonos/ultimo")
+def bonos_ultimo(s=Depends(sesion)):
+    _exigir_bonos(s)
+    ultimo = bonos_noticias.leer_ultimo()
+    if not ultimo:
+        raise HTTPException(404, "Todavia no hay ninguna corrida del monitor de bonos.")
+    return ultimo
+
+
+@app.get("/api/bonos/descargar")
+def bonos_descargar(s=Depends(sesion)):
+    _exigir_bonos(s)
+    ultimo = bonos_noticias.leer_ultimo()
+    if not ultimo or not Path(ultimo["excel"]).is_file():
+        raise HTTPException(404, "Todavia no hay un Excel para descargar.")
+    return FileResponse(ultimo["excel"], filename=Path(ultimo["excel"]).name,
+                        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+# ------------------------------------------------------------------ ciberseguridad
+def _exigir_ciber(s):
+    exigir(s, "admin_ciber")
+
+
+class PedidoCiber(BaseModel):
+    horas_ventana: int = Field(default=24, ge=1, le=720)
+    # Franja elegible (opcional): si vienen, manda sobre horas_ventana.
+    fecha_desde: str | None = None
+    fecha_hasta: str | None = None
+    categoria_id: str | None = None
+    limite_recursos: int | None = Field(default=None, ge=1, le=100)
+    enviar_correo: bool = True
+
+
+def _correr_ciber(tarea, datos, sesion_datos):
+    resultado = ciber_vuln.ejecutar(
+        horas_ventana=datos.horas_ventana, categoria_id=datos.categoria_id,
+        limite_recursos=datos.limite_recursos, tarea=tarea, enviar=False,
+        fecha_desde=datos.fecha_desde, fecha_hasta=datos.fecha_hasta)
+    destino_activo = bonos_correo.destino()
+    if not datos.enviar_correo:
+        correo = {"enviado": False, "destino": destino_activo,
+                  "motivo": "Envío desactivado en esta corrida."}
+        n8n_res = None
+    elif not destino_activo:
+        # Sin destinatarios NO hay correo, aunque n8n responda 200: ese
+        # 200 solo confirma que el webhook recibio, no que haya enviado.
+        # Igual se activa n8n para que el aviso de Teams pueda salir.
+        n8n_res = None
+        if ciber_n8n.webhook_configurado():
+            try:
+                n8n_res = ciber_n8n.entregar(resultado, correo_desde_n8n=True)
+            except Exception as e:
+                n8n_res = {"enviado": False, "transporte": "n8n",
+                           "motivo": f"Activación n8n falló: {type(e).__name__}: {e}"}
+        correo = {"enviado": False, "destino": "", "transporte": "n8n", "n8n": n8n_res,
+                  "motivo": "Sin destinatarios activos: el correo NO salió. Agrega y activa "
+                            "al menos un correo en Ciberseguridad → «Correo de la corrida» "
+                            "(se guarda y se reutiliza en cada corrida)."}
+    elif ciber_n8n.via() == "n8n" and ciber_n8n.webhook_configurado():
+        # Correo + Teams salen desde el flujo n8n de Ciber. Si el POST
+        # falla, respaldo directo por Outlook/SMTP (no se pierde el correo).
+        n8n_res = ciber_n8n.entregar(resultado, correo_desde_n8n=True)
+        if n8n_res.get("enviado"):
+            correo = {"enviado": True, "destino": n8n_res.get("destino", ""),
+                      "transporte": "n8n", "n8n": n8n_res,
+                      "motivo": ("Correo y aviso de Teams activados desde n8n: "
+                                 + n8n_res.get("motivo", ""))}
+        else:
+            print(f"n8n ciber no confirmo. Enviando correo directo de respaldo...")
+            correo = ciber_vuln.enviar_correo_ciber(resultado)
+            correo = {**correo, "n8n": n8n_res,
+                      "motivo": f"RESPALDO directo tras fallo de n8n - {correo['motivo']} "
+                                f"(n8n: {n8n_res.get('motivo', '')[:200]})"}
+    else:
+        # Correo directo del motor; n8n solo recibe el aviso para Teams.
+        correo = ciber_vuln.enviar_correo_ciber(resultado)
+        n8n_res = None
+        if ciber_n8n.webhook_configurado():
+            try:
+                n8n_res = ciber_n8n.entregar(resultado, correo_desde_n8n=False)
+            except Exception as e:
+                n8n_res = {"enviado": False, "transporte": "n8n",
+                           "motivo": f"Aviso Teams fallo: {type(e).__name__}: {e}"}
+        correo = {**correo, "n8n": n8n_res}
+    print(f"Correo ciber: {correo['motivo']}")
+    resultado = {**resultado, "correo": correo}
+    try:
+        ciber_vuln._ULTIMO.write_text(json.dumps(resultado, ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception:
+        pass
+    try:
+        governance.registrar(sesion_datos["usuario"], sesion_datos["rol"], "admin_ciber",
+                             {"origen": "web", "horas": datos.horas_ventana,
+                              "correo": correo["enviado"], "categoria": datos.categoria_id},
+                             resultado["analisis"].get("nuevos", 0))
+    except Exception:
+        pass
+    return resultado
+
+
+class AgendaCiber(BaseModel):
+    # Programación flexible, sin horario por defecto: el usuario pone
+    # día/hora (diario o semanal) o un intervalo (cada X horas).
+    activo: bool = False
+    modo: str = "diario"  # diario | semanal | intervalo
+    horas: list[str] = []
+    dias: list[int] = []
+    hora_semanal: str = "08:00"
+    cada_horas: int = Field(default=12, ge=1, le=720)
+    horas_ventana: int = Field(default=24, ge=1, le=720)
+    enviar_correo: bool = True
+    categoria_id: str = ""
+
+
+@app.get("/api/ciber/agenda")
+def ciber_agenda_ver(s=Depends(sesion)):
+    _exigir_ciber(s)
+    return ciber_agenda.vista()
+
+
+@app.put("/api/ciber/agenda")
+def ciber_agenda_guardar(datos: AgendaCiber, s=Depends(sesion)):
+    _exigir_ciber(s)
+    actual = ciber_agenda.leer()
+    actual.update(datos.model_dump())
+    actual["ultimo_usuario"] = s["usuario"]
+    ciber_agenda.guardar(actual)
+    return ciber_agenda.vista()
+
+
+@app.get("/api/ciber/destinatarios")
+def ciber_destinatarios_ver(s=Depends(sesion)):
+    _exigir_ciber(s)
+    return bonos_correo.leer_destinatarios()
+
+
+@app.put("/api/ciber/destinatarios")
+def ciber_destinatarios_guardar(datos: DestinatariosBonos, s=Depends(sesion)):
+    _exigir_ciber(s)
+    return bonos_correo.guardar_destinatarios(datos.model_dump())
+
+
+@app.get("/api/ciber/estado")
+def ciber_estado(s=Depends(sesion)):
+    _exigir_ciber(s)
+    return {"destino": bonos_correo.destino(), "destinatarios": bonos_correo.leer_destinatarios(),
+            "catalogo": ciber_catalogo.vista(),
+            "agenda": ciber_agenda.vista(), "ultimo": ciber_vuln.leer_ultimo(),
+            "fuentes": [{"nombre": n, "url": u, "que": q, "tipo": t}
+                        for n, u, q, t in ciber_vuln.FUENTES]}
+
+
+@app.get("/api/ciber/catalogo")
+def ciber_catalogo_ver(s=Depends(sesion)):
+    _exigir_ciber(s)
+    return ciber_catalogo.vista()
+
+
+class RecursoIn(BaseModel):
+    codigo: str
+    nombre: str
+    terminos: list[str] = []
+    responsable: str = "Seguridad TI"
+    critico: bool = True
+    notas: str = ""
+    palabras_clave: list[str] = []
+
+
+@app.post("/api/ciber/categorias")
+def ciber_categoria_crear(datos: CategoriaIn, s=Depends(sesion)):
+    _exigir_ciber(s)
+    try:
+        return ciber_catalogo.upsert_categoria(datos.nombre, datos.descripcion, datos.id, datos.palabras_clave)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.delete("/api/ciber/categorias/{cat_id}")
+def ciber_categoria_borrar(cat_id: str, s=Depends(sesion)):
+    _exigir_ciber(s)
+    try:
+        return ciber_catalogo.eliminar_categoria(cat_id)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/ciber/categorias/{cat_id}/recursos")
+def ciber_recurso_guardar(cat_id: str, datos: RecursoIn, s=Depends(sesion)):
+    _exigir_ciber(s)
+    try:
+        return ciber_catalogo.upsert_recurso(cat_id, datos.model_dump())
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.delete("/api/ciber/categorias/{cat_id}/recursos/{codigo}")
+def ciber_recurso_borrar(cat_id: str, codigo: str, s=Depends(sesion)):
+    _exigir_ciber(s)
+    try:
+        return ciber_catalogo.eliminar_recurso(cat_id, codigo)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/ciber/palabras-clave")
+def ciber_kw_agregar(datos: PalabraClaveIn, s=Depends(sesion)):
+    _exigir_ciber(s)
+    try:
+        return ciber_catalogo.agregar_palabra_clave(
+            datos.texto, datos.alcance, datos.categoria_id, datos.codigo_bono)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.delete("/api/ciber/palabras-clave")
+def ciber_kw_quitar(datos: PalabraClaveIn, s=Depends(sesion)):
+    _exigir_ciber(s)
+    try:
+        return ciber_catalogo.quitar_palabra_clave(
+            datos.texto, datos.alcance, datos.categoria_id, datos.codigo_bono)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/ciber/ejecutar")
+def ciber_ejecutar(datos: PedidoCiber, s=Depends(sesion)):
+    _exigir_ciber(s)
+    desc = f"Ciberseguridad · últimas {datos.horas_ventana} h"
+    t = tareas.lanzar("ciber_vuln", desc, s["usuario"], _correr_ciber, datos, dict(s))
+    return {"tipo": "tarea", "tarea": t.vista()}
+
+
+@app.get("/api/ciber/ultimo")
+def ciber_ultimo(s=Depends(sesion)):
+    _exigir_ciber(s)
+    ultimo = ciber_vuln.leer_ultimo()
+    if not ultimo:
+        raise HTTPException(404, "Todavía no hay ninguna corrida de ciberseguridad.")
+    return ultimo
+
+
+@app.get("/api/ciber/descargar")
+def ciber_descargar(s=Depends(sesion)):
+    _exigir_ciber(s)
+    if not ciber_vuln.EXCEL_ACUM.is_file():
+        raise HTTPException(404, "Todavía no hay un Excel de ciberseguridad.")
+    return FileResponse(ciber_vuln.EXCEL_ACUM, filename=ciber_vuln.EXCEL_ACUM.name,
+                        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+# ------------------------------------------------------------------ scraping jurídico
+def _exigir_juridico(s):
+    exigir(s, "admin_juridico")
+
+
+class PedidoJuridico(BaseModel):
+    horas_ventana: int = Field(default=168, ge=1, le=8760)
+    fecha_desde: str | None = None
+    fecha_hasta: str | None = None
+    enviar_correo: bool = True
+
+
+def _correr_juridico(tarea, datos, sesion_datos):
+    resultado = juridico_normas.ejecutar(
+        horas_ventana=datos.horas_ventana, tarea=tarea,
+        fecha_desde=datos.fecha_desde, fecha_hasta=datos.fecha_hasta)
+    destino_activo = juridico_correo.destino()
+    if not datos.enviar_correo:
+        correo = {"enviado": False, "destino": destino_activo,
+                  "motivo": "Envío desactivado en esta corrida."}
+    elif not destino_activo:
+        # Sin destinatarios NO hay correo, aunque n8n responda 200: ese
+        # 200 solo confirma que el webhook recibio, no que haya enviado.
+        # Igual se activa n8n para que la corrida quede registrada alla.
+        n8n_res = None
+        if juridico_n8n.webhook_configurado():
+            try:
+                n8n_res = juridico_n8n.entregar(resultado, correo_desde_n8n=True)
+            except Exception as e:
+                n8n_res = {"enviado": False, "transporte": "n8n",
+                           "motivo": f"Activación n8n falló: {type(e).__name__}: {e}"}
+        correo = {"enviado": False, "destino": "", "transporte": "n8n", "n8n": n8n_res,
+                  "motivo": "Sin destinatarios activos de Alta Gerencia: el correo NO salió. "
+                            "Agrega y activa al menos un correo en Jurídico → «Correo a "
+                            "Alta Gerencia» (se guarda y se reutiliza en cada corrida)."}
+    elif juridico_n8n.via() == "n8n" and juridico_n8n.webhook_configurado():
+        # El correo a Alta Gerencia sale desde el flujo n8n de Juridico.
+        # Si el POST falla, respaldo directo por Outlook/SMTP del motor.
+        n8n_res = juridico_n8n.entregar(resultado, correo_desde_n8n=True)
+        if n8n_res.get("enviado"):
+            correo = {"enviado": True, "destino": n8n_res.get("destino", ""),
+                      "transporte": "n8n", "n8n": n8n_res,
+                      "motivo": ("Correo a Alta Gerencia activado desde n8n: "
+                                 + n8n_res.get("motivo", ""))}
+        else:
+            print("n8n juridico no confirmo. Enviando correo directo de respaldo...")
+            correo = juridico_correo.enviar_correo_juridico(resultado)
+            correo = {**correo, "n8n": n8n_res,
+                      "motivo": f"RESPALDO directo tras fallo de n8n - {correo['motivo']} "
+                                f"(n8n: {n8n_res.get('motivo', '')[:200]})"}
+    else:
+        # Correo directo del motor; si hay webhook, n8n solo registra
+        # (payload con enviar_correo_desde_n8n=false: no duplica).
+        correo = juridico_correo.enviar_correo_juridico(resultado)
+        n8n_res = None
+        if juridico_n8n.webhook_configurado():
+            try:
+                n8n_res = juridico_n8n.entregar(resultado, correo_desde_n8n=False)
+            except Exception as e:
+                n8n_res = {"enviado": False, "transporte": "n8n",
+                           "motivo": f"Activación n8n falló: {type(e).__name__}: {e}"}
+        correo = {**correo, "n8n": n8n_res}
+    print(f"Correo jurídico: {correo['motivo']}")
+    resultado = {**resultado, "correo": correo}
+    try:
+        juridico_normas._ULTIMO.write_text(json.dumps(resultado, ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception:
+        pass
+    try:
+        governance.registrar(sesion_datos["usuario"], sesion_datos["rol"], "admin_juridico",
+                             {"origen": "web", "horas": datos.horas_ventana,
+                              "correo": correo["enviado"]},
+                             resultado["analisis"].get("con_impacto", 0))
+    except Exception:
+        pass
+    return resultado
+
+
+class AgendaJuridico(BaseModel):
+    activo: bool = False
+    modo: str = "diario"
+    horas: list[str] = []
+    dias: list[int] = []
+    hora_semanal: str = "08:00"
+    cada_horas: int = Field(default=24, ge=1, le=720)
+    horas_ventana: int = Field(default=168, ge=1, le=8760)
+    enviar_correo: bool = True
+    categoria_id: str = ""
+
+
+@app.get("/api/juridico/agenda")
+def juridico_agenda_ver(s=Depends(sesion)):
+    _exigir_juridico(s)
+    return juridico_agenda.vista()
+
+
+@app.put("/api/juridico/agenda")
+def juridico_agenda_guardar(datos: AgendaJuridico, s=Depends(sesion)):
+    _exigir_juridico(s)
+    actual = juridico_agenda.leer()
+    actual.update(datos.model_dump())
+    actual["ultimo_usuario"] = s["usuario"]
+    juridico_agenda.guardar(actual)
+    return juridico_agenda.vista()
+
+
+@app.get("/api/juridico/destinatarios")
+def juridico_destinatarios_ver(s=Depends(sesion)):
+    _exigir_juridico(s)
+    return juridico_correo.leer_destinatarios()
+
+
+@app.put("/api/juridico/destinatarios")
+def juridico_destinatarios_guardar(datos: DestinatariosBonos, s=Depends(sesion)):
+    _exigir_juridico(s)
+    return juridico_correo.guardar_destinatarios(datos.model_dump())
+
+
+@app.get("/api/juridico/estado")
+def juridico_estado(s=Depends(sesion)):
+    _exigir_juridico(s)
+    return {"destino": juridico_correo.destino(),
+            "destinatarios": juridico_correo.leer_destinatarios(),
+            "catalogo": juridico_catalogo.vista(),
+            "n8n_configurado": juridico_n8n.webhook_configurado(),
+            "correo_via": juridico_n8n.via(),
+            "agenda": juridico_agenda.vista(), "ultimo": juridico_normas.leer_ultimo()}
+
+
+@app.get("/api/juridico/catalogo")
+def juridico_catalogo_ver(s=Depends(sesion)):
+    _exigir_juridico(s)
+    return juridico_catalogo.vista()
+
+
+class FuenteJuridicoIn(BaseModel):
+    entidad: str = ""
+    tipo: str = "expedida"
+    nombre: str
+    url: str
+    es_anual: bool = False
+    notas: str = ""
+
+
+@app.post("/api/juridico/fuentes")
+def juridico_fuente_guardar(datos: FuenteJuridicoIn, s=Depends(sesion)):
+    _exigir_juridico(s)
+    try:
+        return juridico_catalogo.upsert_fuente(
+            datos.entidad, datos.tipo, datos.nombre, datos.url, datos.es_anual, datos.notas)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.delete("/api/juridico/fuentes/{fid}")
+def juridico_fuente_borrar(fid: str, s=Depends(sesion)):
+    _exigir_juridico(s)
+    try:
+        return juridico_catalogo.eliminar_fuente(fid)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+class FuenteActivaIn(BaseModel):
+    activa: bool = True
+
+
+@app.put("/api/juridico/fuentes/{fid}/activa")
+def juridico_fuente_activa(fid: str, datos: FuenteActivaIn, s=Depends(sesion)):
+    _exigir_juridico(s)
+    try:
+        return juridico_catalogo.activar_fuente(fid, datos.activa)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+class PalabraClaveJuridicoIn(BaseModel):
+    texto: str = ""
+    alcance: str = "global"
+    compania: str | None = None
+
+
+@app.post("/api/juridico/palabras-clave")
+def juridico_kw_agregar(datos: PalabraClaveJuridicoIn, s=Depends(sesion)):
+    _exigir_juridico(s)
+    try:
+        return juridico_catalogo.agregar_palabra_clave(datos.texto, datos.alcance, datos.compania)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.delete("/api/juridico/palabras-clave")
+def juridico_kw_quitar(datos: PalabraClaveJuridicoIn, s=Depends(sesion)):
+    _exigir_juridico(s)
+    try:
+        return juridico_catalogo.quitar_palabra_clave(datos.texto, datos.alcance, datos.compania)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/juridico/ejecutar")
+def juridico_ejecutar(datos: PedidoJuridico, s=Depends(sesion)):
+    _exigir_juridico(s)
+    desc = (f"Jurídico · {datos.fecha_desde} a {datos.fecha_hasta}" if datos.fecha_desde
+            else f"Jurídico · últimas {datos.horas_ventana} h")
+    t = tareas.lanzar("juridico_normas", desc, s["usuario"], _correr_juridico, datos, dict(s))
+    return {"tipo": "tarea", "tarea": t.vista()}
+
+
+@app.get("/api/juridico/ultimo")
+def juridico_ultimo(s=Depends(sesion)):
+    _exigir_juridico(s)
+    ultimo = juridico_normas.leer_ultimo()
+    if not ultimo:
+        raise HTTPException(404, "Todavía no hay ninguna corrida de Scraping Jurídico.")
+    return ultimo
+
+
+@app.get("/api/juridico/descargar")
+def juridico_descargar(s=Depends(sesion)):
+    _exigir_juridico(s)
+    if not juridico_normas.EXCEL_ACUM.is_file():
+        raise HTTPException(404, "Todavía no hay un Excel de Vigilancia Normativa.")
+    return FileResponse(juridico_normas.EXCEL_ACUM, filename=juridico_normas.EXCEL_ACUM.name,
+                        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
 # ------------------------------------------------------------------ asistente en lenguaje natural

@@ -1,0 +1,178 @@
+{
+  "name": "Jurídico · Vigilancia Normativa (Alta Gerencia)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 1 · Activación desde el motor (APARTE de Bonos y Ciber)\nEste flujo lo dispara SOLO el Scraping Jurídico al terminar cada corrida (manual o de la agenda), con el resumen de Vigilancia Normativa, las novedades con impacto y el HTML del correo (tarjetas azules).\n\n**Este flujo NUNCA envía Excel:** el correo va sin adjuntos. El Excel de Vigilancia Normativa es solo descarga interna del agente.\n\n**En el motor (.env), variables NUEVAS y separadas:**\n`JURIDICO_N8N_WEBHOOK_URL=<Production URL de este webhook>`\n`JURIDICO_CORREO_VIA=n8n`\n\nNo uses `BONOS_N8N_WEBHOOK_URL` (path `bonos-semanales`) ni `CIBER_N8N_WEBHOOK_URL` (path `ciber-vulnerabilidades`): son de los otros scrapings.\n\nActiva el flujo (toggle *Active*) y usa la **Production URL**, no la de prueba.\n\nGuía completa: `n8n/GUIA_FLUJO_JURIDICO.md`\n\n**Para correrlo DESDE n8n (prueba):** usa el nodo **Correr prueba desde n8n**. Primero edita en **Datos de prueba** el campo `destino` con un correo real. El webhook solo NO corre con «Execute workflow»: queda esperando un POST del motor (eso es normal, es un disparador, no un botón).",
+        "height": 380,
+        "width": 460,
+        "color": 4
+      },
+      "id": "b2000000-0000-4000-8000-000000000001",
+      "name": "Cómo se activa",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, 60]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "juridico-vigilancia-normativa",
+        "responseMode": "onReceived",
+        "options": {},
+        "responseCode": 200
+      },
+      "id": "b2000000-0000-4000-8000-000000000002",
+      "name": "Webhook jurídico",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [480, 260]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Jurídico · Vigilancia Normativa: desenvolver el payload y condensar.\n// SIN adjuntos: este flujo nunca envía Excel.\n// El motor ya manda html_correo / texto_correo con la estética del correo\n// (tarjeta azul por novedad); si no vinieran, se arma aquí con esa misma estética.\nconst entrada = $input.first().json;\nconst d = entrada.body ?? entrada;\nconst esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;');\nconst novedades = Array.isArray(d.novedades) ? d.novedades : [];\nlet htmlSimple = '';\nif (!d.html_correo) {\n  const tarjetas = novedades.map(n => `<div style=\"border:1px solid #b8c6db;border-radius:6px;margin:14px 0;overflow:hidden;font-family:Arial,sans-serif\"><div style=\"background:#003278;color:#fff;padding:10px 14px;font-size:15px;font-weight:bold\">${esc(n.titulo)}${n.es_proyecto ? ' (Proyecto para comentarios)' : ''}</div><div style=\"background:#e3effa;padding:6px 14px;font-size:12px\">Compañía(s): <b>${esc((n.companias || []).join(', ') || 'Sin impacto identificado')}</b> | Sector: ${esc((n.sectores || []).join(', ') || '—')} | Fuente: ${esc(n.entidad || '')}</div><div style=\"padding:8px 14px;font-size:13px\">${n.aspectos ? `<p><b>Aspectos principales:</b> ${esc(n.aspectos)}</p>` : ''}<p><b>Impacto principal:</b> ${esc(n.impacto || '')}</p>${n.cambios ? `<p><b>Cambios vs. anterior:</b> ${esc(n.cambios)}</p>` : ''}<p><b>Fechas relevantes:</b> ${esc(n.fechas_relevantes || '')}${n.vigencia ? ` · <b>Vigencia:</b> ${esc(n.vigencia)}` : ''}</p><p><a href=\"${esc(n.enlace || '')}\">Ver fuente</a></p></div></div>`).join('');\n  htmlSimple = `<div style=\"font-family:Arial,sans-serif;max-width:900px\"><h2 style=\"color:#003278\">Vigilancia Normativa — ${esc(d.inicio)} a ${esc(d.fin)}</h2><p>${esc(d.resumen_ejecutivo || '')}</p>${tarjetas}<p style=\"font-size:12px;color:#666\">Verifique cada norma en la fuente oficial antes de actuar.</p></div>`;\n}\nconst textoSimple = [\n  `Vigilancia Normativa — ${d.inicio} a ${d.fin}`, '',\n  d.resumen_ejecutivo || '', '',\n  ...novedades.map(n => `== ${n.titulo} (${n.tipo || ''})\\nCompañía(s): ${(n.companias || []).join(', ')} · Sector: ${(n.sectores || []).join(', ')}\\nImpacto: ${n.impacto || ''}\\nFuente: ${n.entidad || ''} — ${n.enlace || ''}`), '',\n  'Verifique cada norma en la fuente oficial.'\n].join('\\n');\nreturn [{ json: {\n  destino: d.destino || '',\n  asunto: d.asunto_sugerido || `[Vigilancia Normativa] ${d.con_impacto ?? novedades.length} novedad(es) - ${d.inicio} a ${d.fin}`,\n  texto: d.texto_correo || textoSimple,\n  html: d.html_correo || htmlSimple,\n  con_impacto: d.con_impacto ?? novedades.length,\n  total: d.total ?? novedades.length,\n  hay_destino: !!String(d.destino || '').trim(),\n  enviar_correo_desde_n8n: d.enviar_correo_desde_n8n !== false\n}}];"
+      },
+      "id": "b2000000-0000-4000-8000-000000000003",
+      "name": "Condensar información",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [720, 260]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "loose" },
+          "conditions": [
+            {
+              "id": "juridico-correo-n8n",
+              "leftValue": "={{ $json.enviar_correo_desde_n8n }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b2000000-0000-4000-8000-000000000009",
+      "name": "¿Correo desde n8n?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [980, 200]
+    },
+    {
+      "parameters": {},
+      "id": "b2000000-0000-4000-8000-000000000010",
+      "name": "Correo ya salió del motor",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1110, 120]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "loose" },
+          "conditions": [
+            {
+              "id": "b2000000-0000-4000-8000-000000000012-c",
+              "leftValue": "={{ $json.hay_destino }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b2000000-0000-4000-8000-000000000012",
+      "name": "¿Hay destino?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1110, 200]
+    },
+    {
+      "parameters": {},
+      "id": "b2000000-0000-4000-8000-000000000014",
+      "name": "Sin destino (correo omitido)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1240, 60]
+    },
+    {
+      "parameters": {
+        "fromEmail": "",
+        "toEmail": "={{ $json.destino }}",
+        "subject": "={{ $json.asunto }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "text": "={{ $json.texto }}",
+        "options": { "appendAttribution": false }
+      },
+      "id": "b2000000-0000-4000-8000-000000000004",
+      "name": "Enviar correo",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1340, 200]
+    },
+    {
+      "parameters": {
+        "content": "## 2 · Credencial del correo (una sola vez)\nEn **Enviar correo** elige/crea la credencial:\n\n- **Microsoft Outlook (recomendado en M365):** nodo Microsoft Outlook con OAuth2, sin contraseña de aplicación.\n- **SMTP:** `smtp.office365.com`, puerto 587, STARTTLS — solo si TI habilitó SMTP AUTH.\n\nPara aislamiento total crea una credencial llamada **«Correo Jurídico»** y no reutilices la de Bonos ni la de Ciber.\n\nEl destinatario llega en el payload (`destino`): es la lista de Alta Gerencia guardada en el visual Jurídico → «Correo a Alta Gerencia». Si viene vacío, el flujo omite el correo sin caerse («Sin destino (correo omitido)»).\n\n## 3 · Qué hace el Code\nUsa el `html_correo` que ya arma el motor (tarjeta azul por novedad: título en franja azul oscuro, franja de compañía/sector/fuente y filas de detalle) y lo pasa tal cual al correo. **Sin adjuntos: este flujo nunca envía Excel.**\n\n**No actives a la vez el correo directo del motor y este flujo**, o el correo llegará duplicado: con `JURIDICO_CORREO_VIA=n8n` el motor NO envía directo (solo respalda si n8n falla).",
+        "height": 380,
+        "width": 460,
+        "color": 5
+      },
+      "id": "b2000000-0000-4000-8000-000000000005",
+      "name": "Configurar correo",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [700, 460]
+    },
+    {
+      "parameters": {},
+      "id": "b2000000-0000-4000-8000-000000000015",
+      "name": "Correr prueba desde n8n",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [180, 520]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Datos de PRUEBA para ejecutar el flujo desde n8n sin el motor.\n// Cambia destino por un correo tuyo para probar el envio real.\nreturn [{ json: {\n  evento: 'vigilancia_normativa_juridico',\n  inicio: '2026-12-14', fin: '2026-12-21',\n  generado_en: '2026-12-21T08:00:00-05:00',\n  fecha_scraping: '2026-12-21T08:00:00-05:00',\n  desde: '2026-12-14T08:00-05:00', hasta: '2026-12-21T08:00-05:00',\n  destino: 'PON_TU_CORREO@empresa.com',\n  asunto_sugerido: '[Vigilancia Normativa] PRUEBA desde n8n - 1 novedad(es) - 2026-12-14 a 2026-12-21',\n  resumen_ejecutivo: 'PRUEBA desde n8n: el flujo de Jurídico está conectado. Se identificó 1 novedad con impacto potencial (prueba).',\n  total: 1, con_impacto: 1, proyectos: 0, expedidas: 1,\n  novedades: [{ titulo: 'Circular Externa 000 de 2026 — PRUEBA', titulo_original: 'Circular Externa 000 de 2026 (prueba)', tipo: 'Norma expedida', es_proyecto: false, companias: ['Global Seguros'], sectores: ['Asegurador'], procesos_afectados: ['Cumplimiento'], aspectos: 'Ejemplo de prueba del flujo.', impacto: 'Impacto potencial en: Asegurador.', alcance: '', cambios: '', fechas_relevantes: '2026-12-20', fecha_publicacion: '2026-12-20', fecha_scraping: '2026-12-21T08:00', vigencia: '', limite_comentarios: '', fuente: 'Circulares externas 2026', entidad: 'Superintendencia Financiera', enlace: 'https://www.superfinanciera.gov.co/', terminos: [], con_impacto: true }],\n  fuentes_consultadas: [],\n  enviar_correo_desde_n8n: true\n}}];\n"
+      },
+      "id": "b2000000-0000-4000-8000-000000000016",
+      "name": "Datos de prueba",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [430, 520]
+    }
+  ],
+  "connections": {
+    "Webhook jurídico": {
+      "main": [[{ "node": "Condensar información", "type": "main", "index": 0 }]]
+    },
+    "Condensar información": {
+      "main": [[{ "node": "¿Correo desde n8n?", "type": "main", "index": 0 }]]
+    },
+    "¿Correo desde n8n?": {
+      "main": [
+        [{ "node": "¿Hay destino?", "type": "main", "index": 0 }],
+        [{ "node": "Correo ya salió del motor", "type": "main", "index": 0 }]
+      ]
+    },
+    "¿Hay destino?": {
+      "main": [
+        [{ "node": "Enviar correo", "type": "main", "index": 0 }],
+        [{ "node": "Sin destino (correo omitido)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Correr prueba desde n8n": {
+      "main": [[{ "node": "Datos de prueba", "type": "main", "index": 0 }]]
+    },
+    "Datos de prueba": {
+      "main": [[{ "node": "Condensar información", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1", "saveExecutionProgress": true },
+  "staticData": null,
+  "pinData": {}
+}

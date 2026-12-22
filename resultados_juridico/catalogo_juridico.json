@@ -1,0 +1,361 @@
+{
+  "version": 1,
+  "palabras_clave_globales": [],
+  "palabras_clave_compania": {
+    "Global Seguros": [],
+    "CICOL": [],
+    "GICOL": []
+  },
+  "fuentes": [
+    {
+      "id": "superintendencia-financiera-circulares-externas-",
+      "entidad": "Superintendencia Financiera",
+      "tipo": "expedida",
+      "nombre": "Circulares externas 2026",
+      "url": "https://www.superfinanciera.gov.co/publicaciones/10115974/circulares-externas-2026/",
+      "activa": true,
+      "es_anual": true,
+      "notas": ""
+    },
+    {
+      "id": "superintendencia-financiera-resoluciones-2026",
+      "entidad": "Superintendencia Financiera",
+      "tipo": "expedida",
+      "nombre": "Resoluciones 2026",
+      "url": "https://www.superfinanciera.gov.co/publicaciones/10115976/resoluciones-2026/",
+      "activa": true,
+      "es_anual": true,
+      "notas": ""
+    },
+    {
+      "id": "superintendencia-financiera-cartas-circulares-20",
+      "entidad": "Superintendencia Financiera",
+      "tipo": "expedida",
+      "nombre": "Cartas circulares 2026",
+      "url": "https://www.superfinanciera.gov.co/publicaciones/10115975/cartas-circulares-2026/",
+      "activa": true,
+      "es_anual": true,
+      "notas": ""
+    },
+    {
+      "id": "superintendencia-financiera-proyectos-de-norma",
+      "entidad": "Superintendencia Financiera",
+      "tipo": "proyecto",
+      "nombre": "Proyectos de norma",
+      "url": "https://www.superfinanciera.gov.co/publicaciones/10082380/normativaproyectos-de-normatividadproyectos-de-norma-10082380/",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    },
+    {
+      "id": "superintendencia-de-sociedades-circulares",
+      "entidad": "Superintendencia de Sociedades",
+      "tipo": "expedida",
+      "nombre": "Circulares",
+      "url": "https://www.supersociedades.gov.co/web/nuestra-entidad/normativa?id=1256465",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    },
+    {
+      "id": "superintendencia-de-sociedades-resoluciones",
+      "entidad": "Superintendencia de Sociedades",
+      "tipo": "expedida",
+      "nombre": "Resoluciones",
+      "url": "https://www.supersociedades.gov.co/web/nuestra-entidad/normativa?id=1256464",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    },
+    {
+      "id": "superintendencia-de-sociedades-proyectos-de-norm",
+      "entidad": "Superintendencia de Sociedades",
+      "tipo": "proyecto",
+      "nombre": "Proyectos de normativa",
+      "url": "https://www.supersociedades.gov.co/web/nuestra-entidad/proyectos-de-normativa",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    },
+    {
+      "id": "superintendencia-de-industria-y-comercio-normati",
+      "entidad": "Superintendencia de Industria y Comercio",
+      "tipo": "expedida",
+      "nombre": "Normativa aplicable",
+      "url": "https://sedeelectronica.sic.gov.co/transparencia/normativa/normativa-de-la-entidad/normativa-aplicable",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    },
+    {
+      "id": "superintendencia-de-industria-y-comercio-proyect",
+      "entidad": "Superintendencia de Industria y Comercio",
+      "tipo": "proyecto",
+      "nombre": "Proyectos normativos para comentarios",
+      "url": "https://sedeelectronica.sic.gov.co/transparencia/normativa/proyectos-normas-para-comentarios/proyectos-normativos",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    },
+    {
+      "id": "presidencia-decretos-2026",
+      "entidad": "Presidencia",
+      "tipo": "expedida",
+      "nombre": "Decretos 2026",
+      "url": "https://dapre.presidencia.gov.co/normativa/decretos-2026/decretos-julio-2026",
+      "activa": true,
+      "es_anual": true,
+      "notas": "La URL cambia por mes/año: actualizar periódicamente."
+    },
+    {
+      "id": "presidencia-leyes",
+      "entidad": "Presidencia",
+      "tipo": "expedida",
+      "nombre": "Leyes",
+      "url": "https://dapre.presidencia.gov.co/normativa/leyes",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    },
+    {
+      "id": "presidencia-actos-legislativos",
+      "entidad": "Presidencia",
+      "tipo": "expedida",
+      "nombre": "Actos legislativos",
+      "url": "https://dapre.presidencia.gov.co/normativa/actos-legislativos",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    },
+    {
+      "id": "dian-resoluciones",
+      "entidad": "DIAN",
+      "tipo": "expedida",
+      "nombre": "Resoluciones",
+      "url": "https://www.dian.gov.co/normatividad/Paginas/Resoluciones.aspx",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    },
+    {
+      "id": "dian-circulares",
+      "entidad": "DIAN",
+      "tipo": "expedida",
+      "nombre": "Circulares",
+      "url": "https://www.dian.gov.co/normatividad/Paginas/Circulares.aspx",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    },
+    {
+      "id": "senado-leyes",
+      "entidad": "Senado",
+      "tipo": "expedida",
+      "nombre": "Leyes",
+      "url": "https://leyes.senado.gov.co/",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    },
+    {
+      "id": "senado-proyectos-de-ley",
+      "entidad": "Senado",
+      "tipo": "proyecto",
+      "nombre": "Proyectos de ley",
+      "url": "https://leyes.senado.gov.co/#pdly",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    },
+    {
+      "id": "c-mara-de-representantes-proyectos-de-ley",
+      "entidad": "Cámara de Representantes",
+      "tipo": "proyecto",
+      "nombre": "Proyectos de ley",
+      "url": "https://www.camara.gov.co/proyectos-de-ley/",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    },
+    {
+      "id": "ministerio-de-comercio-decretos",
+      "entidad": "Ministerio de Comercio",
+      "tipo": "expedida",
+      "nombre": "Decretos",
+      "url": "https://www.mincit.gov.co/normatividad/decretos",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    },
+    {
+      "id": "ministerio-de-comercio-circulares",
+      "entidad": "Ministerio de Comercio",
+      "tipo": "expedida",
+      "nombre": "Circulares",
+      "url": "https://www.mincit.gov.co/normatividad/circulares",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    },
+    {
+      "id": "ministerio-de-comercio-resoluciones",
+      "entidad": "Ministerio de Comercio",
+      "tipo": "expedida",
+      "nombre": "Resoluciones",
+      "url": "https://www.mincit.gov.co/normatividad/resoluciones",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    },
+    {
+      "id": "ministerio-de-comercio-proyectos-de-normatividad",
+      "entidad": "Ministerio de Comercio",
+      "tipo": "proyecto",
+      "nombre": "Proyectos de normatividad",
+      "url": "https://www.mincit.gov.co/normatividad/proyectos-de-normatividad",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    },
+    {
+      "id": "ministerio-de-educaci-n-decretos-normograma",
+      "entidad": "Ministerio de Educación",
+      "tipo": "expedida",
+      "nombre": "Decretos (Normograma)",
+      "url": "https://normograma.info/men/compilacion/compilacion/cndsed_presidencia_republica.html",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    },
+    {
+      "id": "ministerio-de-educaci-n-circulares-normograma",
+      "entidad": "Ministerio de Educación",
+      "tipo": "expedida",
+      "nombre": "Circulares (Normograma)",
+      "url": "https://normograma.info/men/compilacion/compilacion/cndsec_ministerio_educacion_nacional.html",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    },
+    {
+      "id": "ministerio-de-educaci-n-resoluciones-normograma",
+      "entidad": "Ministerio de Educación",
+      "tipo": "expedida",
+      "nombre": "Resoluciones (Normograma)",
+      "url": "https://normograma.info/men/compilacion/compilacion/cndser_ministerio_educacion_nacional.html",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    },
+    {
+      "id": "ministerio-de-educaci-n-proyectos-de-normativida",
+      "entidad": "Ministerio de Educación",
+      "tipo": "proyecto",
+      "nombre": "Proyectos de normatividad",
+      "url": "https://www.mineducacion.gov.co/1780/w3-multipropertyvalues-49843-69916.html#data=%7B%22orfilter%22:%2249870%22,%22page%22:1%7D",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    },
+    {
+      "id": "ministerio-de-hacienda-decretos-2026",
+      "entidad": "Ministerio de Hacienda",
+      "tipo": "expedida",
+      "nombre": "Decretos 2026",
+      "url": "https://www.minhacienda.gov.co/decretos-2026",
+      "activa": true,
+      "es_anual": true,
+      "notas": ""
+    },
+    {
+      "id": "ministerio-de-hacienda-resoluciones-y-circulares",
+      "entidad": "Ministerio de Hacienda",
+      "tipo": "expedida",
+      "nombre": "Resoluciones y circulares 2026",
+      "url": "https://www.minhacienda.gov.co/resoluciones-2026/-/document_library/rcan/view/2968037?p_r_p_resetCur=false&_com_liferay_document_library_web_portlet_DLPortlet_INSTANCE_rcan_folderId=2968037&_com_liferay_document_library_web_portlet_DLPortlet_INSTANCE_rcan_navigation=home&_com_liferay_document_library_web_portlet_DLPortlet_INSTANCE_rcan_orderByCol=creationDate&_com_liferay_document_library_web_portlet_DLPortlet_INSTANCE_rcan_orderByType=desc&_com_liferay_document_library_web_portlet_DLPortlet_INSTANCE_rcan_deltaEntry=20&_com_liferay_document_library_web_portlet_DLPortlet_INSTANCE_rcan_curEntry=1",
+      "activa": true,
+      "es_anual": true,
+      "notas": ""
+    },
+    {
+      "id": "ministerio-de-hacienda-proyectos-de-decretos-202",
+      "entidad": "Ministerio de Hacienda",
+      "tipo": "proyecto",
+      "nombre": "Proyectos de decretos 2026",
+      "url": "https://www.minhacienda.gov.co/normativa/proyectos-de-decretos/2026",
+      "activa": true,
+      "es_anual": true,
+      "notas": ""
+    },
+    {
+      "id": "ministerio-de-hacienda-proyectos-de-resoluci-n-y",
+      "entidad": "Ministerio de Hacienda",
+      "tipo": "proyecto",
+      "nombre": "Proyectos de resolución y circulares 2026",
+      "url": "https://www.minhacienda.gov.co/normativa/proyectos-de-resolucion-circulares/2026",
+      "activa": true,
+      "es_anual": true,
+      "notas": ""
+    },
+    {
+      "id": "ministerio-de-salud-decretos",
+      "entidad": "Ministerio de Salud",
+      "tipo": "expedida",
+      "nombre": "Decretos",
+      "url": "https://www.minsalud.gov.co/Normativa/Paginas/Norm_Decretos.aspx",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    },
+    {
+      "id": "ministerio-de-salud-circulares",
+      "entidad": "Ministerio de Salud",
+      "tipo": "expedida",
+      "nombre": "Circulares",
+      "url": "https://www.minsalud.gov.co/Normativa/Paginas/Norm_Circulares.aspx",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    },
+    {
+      "id": "ministerio-de-salud-resoluciones",
+      "entidad": "Ministerio de Salud",
+      "tipo": "expedida",
+      "nombre": "Resoluciones",
+      "url": "https://www.minsalud.gov.co/Normativa/Paginas/Norm_Resoluciones.aspx",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    },
+    {
+      "id": "ministerio-de-salud-proyectos-de-actos-administr",
+      "entidad": "Ministerio de Salud",
+      "tipo": "proyecto",
+      "nombre": "Proyectos de actos administrativos",
+      "url": "https://www.minsalud.gov.co/Normativa/Paginas/proyectos-actos-administrativos.aspx",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    },
+    {
+      "id": "ministerio-tic-compilaci-n-normativa-sector-tic",
+      "entidad": "Ministerio TIC",
+      "tipo": "expedida",
+      "nombre": "Compilación normativa sector TIC",
+      "url": "https://normograma.mintic.gov.co/mintic/compilacion/compilacion_normativa_sector_tic.html",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    },
+    {
+      "id": "ministerio-del-trabajo-marco-legal",
+      "entidad": "Ministerio del Trabajo",
+      "tipo": "expedida",
+      "nombre": "Marco legal",
+      "url": "https://www.mintrabajo.gov.co/web/guest/marco-legal",
+      "activa": true,
+      "es_anual": false,
+      "notas": ""
+    }
+  ]
+}

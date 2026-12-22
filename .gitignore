@@ -9,6 +9,8 @@ x_cookies.json
 chrome_x_profile/
 substack_cookies.json
 chrome_substack_profile/
+chrome_noticias_profile/
+resultados_noticias_bonos/
 reddit_cookies.json
 chrome_reddit_profile/
 
@@ -44,3 +46,6 @@ __pycache__/
 .venv/
 .vercel/
 .vercel
+
+motor_salida.log
+motor_error.log

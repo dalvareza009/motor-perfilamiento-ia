@@ -6,6 +6,10 @@ export const estado = {
   catalogo: null,
   opciones: null,
   presetFiltros: null,   // p. ej. un clic en una barra del panel abre Segmentos con ese filtro
+  bonosCatId: "viales",  // categoria activa en el monitor de bonos (sin URL propia)
+  bonosCatalogo: null,   // cache del catalogo editable de bonos
+  ciberCatId: "lenguajes",  // categoria activa en ciberseguridad (sin URL propia)
+  ciberCatalogo: null,   // cache del catalogo editable de ciberseguridad
 };
 
 export function puede(permiso) {
