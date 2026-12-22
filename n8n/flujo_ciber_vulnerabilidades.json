@@ -1,0 +1,430 @@
+{
+  "name": "Ciberseguridad · Vulnerabilidades (NVD/KEV)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 1 · Activación desde el motor (APARTE de Bonos)\nEste flujo lo dispara SOLO el scraping de Ciberseguridad al terminar cada corrida (por ahora solo manual: sin dias ni horas programadas), con el resumen NVD + CISA KEV y el Excel acumulativo en base64.\n\n**En el motor (.env), variable NUEVA y separada:**\n`CIBER_N8N_WEBHOOK_URL=<Production URL de este webhook>`\n\nNo uses `BONOS_N8N_WEBHOOK_URL` ni el path `bonos-semanales`: eso es del flujo de Bonos.\n\nActiva el flujo (toggle *Active*) y usa la **Production URL**, no la de prueba.\n\nGuía completa: `n8n/GUIA_FLUJO_CIBER.md`\n\n**Para correrlo DESDE n8n (prueba):** usa el nodo **Correr prueba desde n8n** → genera datos de ejemplo y recorre todo el flujo. Primero edita en **Datos de prueba** el campo `destino` con un correo real. Sin Excel en la prueba, el correo sale por la rama **sin adjunto** (no se cae). El webhook solo NO corre con «Execute workflow»: queda esperando un POST del motor (eso es normal, es un disparador, no un boton).",
+        "height": 340,
+        "width": 460,
+        "color": 4
+      },
+      "id": "a1000000-0000-4000-8000-000000000001",
+      "name": "Cómo se activa",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ciber-vulnerabilidades",
+        "responseMode": "onReceived",
+        "options": {},
+        "responseCode": 200
+      },
+      "id": "a1000000-0000-4000-8000-000000000002",
+      "name": "Webhook ciber",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        480,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ciberseguridad (NVD + CISA KEV): desenvolver el payload y condensar.\nconst entrada = $input.first().json;\nconst d = entrada.body ?? entrada;\nconst esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;');\nconst porRecurso = Array.isArray(d.por_recurso) ? d.por_recurso : [];\nconst enPeligro = porRecurso.filter(p => p.nivel === 'EN PELIGRO');\nconst lineas = [], filas = [];\nfor (const p of porRecurso) {\n  lineas.push(`- ${p.nombre} (${p.categoria || ''}) · ${p.nivel}: ${p.detalle || ''} [nuevos=${p.nuevos ?? 0}, críticas=${p.criticas ?? 0}, KEV=${p.kev ?? 0}]`);\n  filas.push(`<tr><td><b>${esc(p.nombre)}</b></td><td>${esc(p.categoria)}</td><td>${esc(p.nivel)}</td><td>${esc(p.nuevos ?? 0)}</td><td>${esc(p.criticas ?? 0)}</td><td>${esc(p.kev ?? 0)}</td><td>${esc(p.detalle)}</td></tr>`);\n}\nconst estadoTxt = d.hay_peligro ? 'EN PELIGRO posible' : ((d.nuevos ?? 0) > 0 ? 'hay novedades por revisar' : 'sin novedades críticas');\nconst texto = [\n  `Ciberseguridad — ${d.inicio} a ${d.fin}`, '',\n  d.resumen_ejecutivo || '', '',\n  enPeligro.length ? 'Recursos en peligro posible (confirmar versión instalada hoy mismo):' : 'Sin recursos en peligro en esta ventana. Detalle por recurso:', '',\n  ...lineas, '',\n  `Nuevas: ${d.nuevos ?? 0} · En peligro: ${d.en_peligro ?? 0} · Boletines: ${d.metricas?.boletines ?? 0} · Filas nuevas en el Registro: ${d.metricas?.agregados_excel ?? 0}`,\n  '«EN PELIGRO» significa que un CVE crítico o con explotación activa (CISA KEV) coincide con un recurso de la compañía: hay que contrastar la versión instalada antes de declarar afectación.',\n  'Va adjunto el Excel acumulativo de gestión (Registro, Tablero KPI, Resumen_corrida, Fuentes).'\n].join('\\n');\nconst html = `<h2>Ciberseguridad · ${esc(d.inicio)} a ${esc(d.fin)}</h2>\n<p><b>${esc(estadoTxt)}</b></p>\n<p>${esc(d.resumen_ejecutivo)}</p>\n<table border=\"1\" cellspacing=\"0\" cellpadding=\"6\" style=\"border-collapse:collapse;font-family:Arial;font-size:13px\">\n<tr><th>Recurso</th><th>Categoría</th><th>Peligro</th><th>Nuevos</th><th>Críticas</th><th>En KEV</th><th>Detalle</th></tr>${filas.join('')}</table>\n<p style=\"font-size:12px;color:#555\">Fuentes: ${esc(d.fuente_analisis || 'NVD + CISA KEV')}. Excel adjunto: ${esc(d.excel_nombre || 'Gestion_Vulnerabilidades_Boletines_Externos.xlsx')}</p>`;\nconst out = { json: {\n  destino: d.destino, asunto: d.asunto_sugerido || `Ciberseguridad · ${d.inicio} a ${d.fin} · ${estadoTxt} · ${d.nuevos ?? 0} nueva(s)`,\n  texto, html, hay_peligro: !!d.hay_peligro, en_peligro: d.en_peligro ?? 0, nuevos: d.nuevos ?? 0,\n  mensaje_teams: d.mensaje_teams || texto, teams_chat_id: d.teams_chat_id || '',\n  hay_destino: !!String(d.destino || '').trim(), tiene_excel: !!d.excel_base64,\n  teams_link: d.teams_link || '', enviar_correo_desde_n8n: d.enviar_correo_desde_n8n !== false\n}};\nif (d.excel_base64) {\n  out.binary = { excel: { data: d.excel_base64,\n    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',\n    fileName: d.excel_nombre || 'Gestion_Vulnerabilidades_Boletines_Externos.xlsx' } };\n}\nreturn [out];"
+      },
+      "id": "a1000000-0000-4000-8000-000000000003",
+      "name": "Condensar información",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "",
+        "toEmail": "={{ $json.destino }}",
+        "subject": "={{ $json.asunto }}",
+        "emailFormat": "html",
+        "options": {
+          "appendAttribution": false,
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {
+                "property": "excel"
+              }
+            ]
+          }
+        },
+        "html": "={{ $json.html }}",
+        "text": "={{ $json.texto }}"
+      },
+      "id": "a1000000-0000-4000-8000-000000000004",
+      "name": "Enviar correo",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1340,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2 · Credenciales del correo (una sola vez)\nEn **Enviar correo** elige/crea la credencial:\n\n- **Microsoft Outlook (recomendado en M365):** nodo Microsoft Outlook con OAuth2, sin contraseña de aplicación.\n- **SMTP:** `smtp.office365.com`, puerto 587, STARTTLS — solo si TI habilitó SMTP AUTH.\n\nPara aislamiento total crea una credencial llamada **«Correo Ciberseguridad»** y no reutilices la de Bonos.\n\nEl destinatario llega en el payload (`destino`): es la lista persistente guardada en el visual. Si viene vacío, no hay a quién enviar.\n\n## 3 · Qué hace el Code\nTabla **Por recurso** (nivel EN PELIGRO / REVISAR / SIN NOVEDAD), asunto con el estado, y convierte `excel_base64` en el adjunto binario `excel`.\n\n**No actives a la vez el correo directo del motor y este flujo**, o el correo llegará duplicado.",
+        "height": 360,
+        "width": 460,
+        "color": 5
+      },
+      "id": "a1000000-0000-4000-8000-000000000005",
+      "name": "Configurar correo",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        700,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepara la tarjeta adaptable para Microsoft Teams (canal via Workflows).\nconst d = $input.first().json;\nconst titulo = d.asunto || 'Ciberseguridad';\nconst cuerpo = String(d.mensaje_teams || d.texto || '').slice(0, 12000);\nreturn [{ json: { teams_payload: {\n  type: 'message',\n  attachments: [{\n    contentType: 'application/vnd.microsoft.card.adaptive',\n    contentUrl: null,\n    content: {\n      $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',\n      type: 'AdaptiveCard',\n      version: '1.4',\n      body: [\n        { type: 'TextBlock', size: 'Large', weight: 'Bolder', text: titulo, wrap: true },\n        { type: 'TextBlock', text: cuerpo, wrap: true }\n      ]\n    }\n  }]\n}}}];\n"
+      },
+      "id": "a1000000-0000-4000-8000-000000000006",
+      "name": "Preparar Teams",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "PEGA_AQUI_LA_URL_DE_WORKFLOWS_DE_TEAMS",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.teams_payload }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "a1000000-0000-4000-8000-000000000007",
+      "name": "Avisar en Teams (opcional)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        980,
+        520
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "content": "## 4 - Avisar en Teams (grupo de Ciber, viene DESACTIVADO)\n\nGrupo destino (chat de grupo, NO canal):\n`19:8585099d3aa643b9bc573350e8f25b68@thread.v2`\n\nEl motor ya manda en el payload: `teams_chat_id`, `teams_link` y `mensaje_teams` (resumen que cierra invitando a abrir el **correo** con el Excel adjunto). Aqui solo falta el puente hacia ese chat:\n\n**Ruta recomendada para un CHAT de grupo - Power Automate:**\n1. En Power Automate: Crear > Flujo de nube instantaneo > **Cuando se recibe una solicitud HTTP**.\n2. Agregar accion de Teams: **Publicar mensaje en un chat o canal** > Publicar como *Flow bot*, en *Chat con Flow bot*, elige ESTE grupo.\n3. En Mensaje usa la expresion del disparador: `mensaje_teams`.\n4. Guarda: copia la **URL HTTP** que genera el disparador.\n5. Pegala en **Avisar en Teams (opcional)**, cambia su body a `mensaje_teams` + `teams_chat_id`, quita el *Disabled* y guarda.\n\n**Alternativa:** nodo **Microsoft Teams** de n8n (OAuth2 Microsoft, lo habilita TI) enviando a Chat ID `19:8585099d3aa643b9bc573350e8f25b68@thread.v2` con el texto `mensaje_teams`.\n\n**Si un dia lo cambian a CANAL:** usa Workflows del canal (*Post to a channel when a webhook request is received*) y deja el body como `teams_payload` (tarjeta adaptable que arma Preparar Teams).\n\nEl Excel **no** va en Teams: va adjunto en el correo; el mensaje de Teams invita a revisarlo.",
+        "height": 420,
+        "width": 460,
+        "color": 6
+      },
+      "id": "a1000000-0000-4000-8000-000000000008",
+      "name": "Configurar Teams",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        700,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "ciber-correo-n8n",
+              "leftValue": "={{ $json.enviar_correo_desde_n8n }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1000000-0000-4000-8000-000000000009",
+      "name": "¿Correo desde n8n?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        850,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "a1000000-0000-4000-8000-000000000010",
+      "name": "Correo ya salió del motor",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        980,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "",
+        "toEmail": "={{ $json.destino }}",
+        "subject": "={{ $json.asunto }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "text": "={{ $json.texto }}"
+      },
+      "id": "a1000000-0000-4000-8000-000000000011",
+      "name": "Enviar correo (sin Excel)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1340,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "a1000000-0000-4000-8000-000000000012-c",
+              "leftValue": "={{ $json.hay_destino }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1000000-0000-4000-8000-000000000012",
+      "name": "¿Hay destino?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        980,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "a1000000-0000-4000-8000-000000000013-c",
+              "leftValue": "={{ $json.tiene_excel }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1000000-0000-4000-8000-000000000013",
+      "name": "¿Hay Excel?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1110,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "a1000000-0000-4000-8000-000000000014",
+      "name": "Sin destino (correo omitido)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1110,
+        60
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "a1000000-0000-4000-8000-000000000015",
+      "name": "Correr prueba desde n8n",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        180,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Datos de PRUEBA para ejecutar el flujo desde n8n sin el motor.\n// Cambia destino por un correo tuyo para probar el envio real.\nreturn [{ json: {\n  evento: 'monitor_ciber_vulnerabilidades',\n  inicio: '2026-12-20', fin: '2026-12-21',\n  generado_en: '2026-12-21T12:00:00-05:00',\n  fecha_scraping: '2026-12-21T12:00:00-05:00',\n  desde: '2026-12-20T00:00-05:00', hasta: '2026-12-21T12:00-05:00',\n  destino: 'PON_TU_CORREO@empresa.com',\n  asunto_sugerido: 'Ciberseguridad - PRUEBA desde n8n - sin novedades criticas - 0 nueva(s)',\n  hay_peligro: false, en_peligro: 0, nuevos: 0,\n  resumen_ejecutivo: 'PRUEBA desde n8n: el flujo esta conectado. Sin vulnerabilidades nuevas en esta prueba.',\n  fuente_analisis: 'NVD + CISA KEV (prueba)',\n  por_recurso: [{ nombre: 'PHP', categoria: 'Lenguajes', nivel: 'SIN NOVEDAD', nuevos: 0, criticas: 0, kev: 0, detalle: 'Sin CVE nuevos (prueba).' }],\n  hallazgos: [],\n  metricas: { boletines: 0, agregados_excel: 0 },\n  teams_chat_id: '19:8585099d3aa643b9bc573350e8f25b68@thread.v2',\n  mensaje_teams: 'PRUEBA Ciberseguridad desde n8n. Revisa el correo de esta corrida: ahi va el Excel acumulativo.',\n  enviar_correo_desde_n8n: true\n}}];\n"
+      },
+      "id": "a1000000-0000-4000-8000-000000000016",
+      "name": "Datos de prueba",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        430,
+        520
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook ciber": {
+      "main": [
+        [
+          {
+            "node": "Condensar información",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Condensar información": {
+      "main": [
+        [
+          {
+            "node": "¿Correo desde n8n?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Preparar Teams",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Teams": {
+      "main": [
+        [
+          {
+            "node": "Avisar en Teams (opcional)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Correo desde n8n?": {
+      "main": [
+        [
+          {
+            "node": "¿Hay destino?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Correo ya salió del motor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay destino?": {
+      "main": [
+        [
+          {
+            "node": "¿Hay Excel?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sin destino (correo omitido)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay Excel?": {
+      "main": [
+        [
+          {
+            "node": "Enviar correo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Enviar correo (sin Excel)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Correr prueba desde n8n": {
+      "main": [
+        [
+          {
+            "node": "Datos de prueba",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Datos de prueba": {
+      "main": [
+        [
+          {
+            "node": "Condensar información",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveExecutionProgress": true
+  },
+  "staticData": null,
+  "pinData": {}
+}

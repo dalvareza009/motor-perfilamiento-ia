@@ -7,3 +7,6 @@ uvicorn[standard]
 selenium
 pillow
 rapidocr-onnxruntime
+openpyxl
+truststore
+pypdf

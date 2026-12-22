@@ -1228,7 +1228,7 @@ function fichaPersona(d, refrescar) {
           h("ul", { class: "pequeño", style: { margin: "0", paddingLeft: "18px" } },
             s.items.map((i) => h("li", { style: { marginBottom: "4px" } }, i.texto,
               i.red ? h("span", { class: "muted" }, ` (${i.red})`) : null)))))
-        : vacio("Todavía no hay datos aprobados para mostrar en la ficha.", "idcard"))));
+        : vacio("Todavía no hay datos aprobados para mostrar en la ficha.", "idcard")));
 }
 
 // ------------------------------------------------------------------ personas autorizadas (data/perfiles_autorizados.json)

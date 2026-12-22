@@ -1,0 +1,251 @@
+{
+  "version": 1,
+  "palabras_clave_globales": [],
+  "categorias": [
+    {
+      "id": "lenguajes",
+      "nombre": "Lenguajes de programación",
+      "descripcion": "Stack de desarrollo declarado por la compañía.",
+      "palabras_clave": [],
+      "recursos": [
+        {
+          "codigo": "PHP",
+          "nombre": "PHP",
+          "terminos": [
+            "PHP"
+          ],
+          "responsable": "Equipo de desarrollo",
+          "critico": true,
+          "notas": "Lenguaje declarado. Confirmar versión en servidores web.",
+          "palabras_clave": []
+        },
+        {
+          "codigo": "PYTHON",
+          "nombre": "Python",
+          "terminos": [
+            "Python",
+            "CPython"
+          ],
+          "responsable": "Equipo de desarrollo",
+          "critico": true,
+          "notas": "Lenguaje declarado (APIs AWS/gsv-*).",
+          "palabras_clave": []
+        },
+        {
+          "codigo": "JAVA",
+          "nombre": "Java / OpenJDK",
+          "terminos": [
+            "Java",
+            "OpenJDK",
+            "Oracle Java"
+          ],
+          "responsable": "Equipo de desarrollo",
+          "critico": true,
+          "notas": "GlassFish / WsSign en ATENEA; OpenJDK en Registro previo.",
+          "palabras_clave": []
+        },
+        {
+          "codigo": "R",
+          "nombre": "R",
+          "terminos": [
+            "R language",
+            "CRAN",
+            "RStudio"
+          ],
+          "responsable": "Equipo de desarrollo",
+          "critico": false,
+          "notas": "Lenguaje declarado para analítica.",
+          "palabras_clave": []
+        },
+        {
+          "codigo": "ANGULAR",
+          "nombre": "Angular",
+          "terminos": [
+            "Angular",
+            "AngularJS"
+          ],
+          "responsable": "Equipo de desarrollo",
+          "critico": true,
+          "notas": "Frontend declarado. Revisar también dependencias npm.",
+          "palabras_clave": []
+        }
+      ]
+    },
+    {
+      "id": "sistemas",
+      "nombre": "Sistemas operativos",
+      "descripcion": "Según consolidado: ~174 instancias Linux/UNIX en AWS y Windows Server en CLARO/LIBERTY.",
+      "palabras_clave": [],
+      "recursos": [
+        {
+          "codigo": "LINUX",
+          "nombre": "Linux",
+          "terminos": [
+            "Linux kernel",
+            "Ubuntu",
+            "Debian",
+            "Red Hat"
+          ],
+          "responsable": "Arquitectura/Infraestructura",
+          "critico": true,
+          "notas": "174 instancias Linux/UNIX en AWS (Prod + Desarrollo).",
+          "palabras_clave": []
+        },
+        {
+          "codigo": "WINDOWS",
+          "nombre": "Windows Server",
+          "terminos": [
+            "Windows Server",
+            "Microsoft Windows"
+          ],
+          "responsable": "Arquitectura/Infraestructura",
+          "critico": true,
+          "notas": "Windows Server 2008–2025 en CLARO/LIBERTY; varios EOL (2008/2012).",
+          "palabras_clave": []
+        }
+      ]
+    },
+    {
+      "id": "plataformas",
+      "nombre": "Servidores y plataformas",
+      "descripcion": "Servidores web, virtualización y contenedores de aplicaciones del consolidado.",
+      "palabras_clave": [],
+      "recursos": [
+        {
+          "codigo": "NGINX",
+          "nombre": "NGINX",
+          "terminos": [
+            "NGINX",
+            "nginx"
+          ],
+          "responsable": "Arquitectura/Infraestructura",
+          "critico": true,
+          "notas": "nginx-legacy (AWS Prod) y Nginx-Develop; proxy principal EC2.",
+          "palabras_clave": []
+        },
+        {
+          "codigo": "IIS",
+          "nombre": "IIS",
+          "terminos": [
+            "IIS",
+            "Internet Information Services"
+          ],
+          "responsable": "Arquitectura/Infraestructura",
+          "critico": true,
+          "notas": "Servicios en línea, pagos y portales en CLARO/LIBERTY.",
+          "palabras_clave": []
+        },
+        {
+          "codigo": "VMWARE",
+          "nombre": "VMware",
+          "terminos": [
+            "VMware",
+            "vCenter",
+            "ESXi"
+          ],
+          "responsable": "Equipo de infraestructura",
+          "critico": true,
+          "notas": "Virtualización VMWARE en datacenter CLARO.",
+          "palabras_clave": []
+        },
+        {
+          "codigo": "GLASSFISH",
+          "nombre": "GlassFish",
+          "terminos": [
+            "GlassFish"
+          ],
+          "responsable": "Equipo de desarrollo",
+          "critico": false,
+          "notas": "WsSign (firmado digital) en ATENEA.",
+          "palabras_clave": []
+        }
+      ]
+    },
+    {
+      "id": "bases-datos",
+      "nombre": "Bases de datos",
+      "descripcion": "Motores del consolidado (SISE, pagos, ETL).",
+      "palabras_clave": [],
+      "recursos": [
+        {
+          "codigo": "SQLSERVER",
+          "nombre": "SQL Server",
+          "terminos": [
+            "SQL Server",
+            "Microsoft SQL"
+          ],
+          "responsable": "Administradores BD",
+          "critico": true,
+          "notas": "ERP Kactus/Seven, pagos Bco Bogotá, datamart.",
+          "palabras_clave": []
+        },
+        {
+          "codigo": "SYBASE",
+          "nombre": "Sybase",
+          "terminos": [
+            "Sybase",
+            "SAP ASE"
+          ],
+          "responsable": "Administradores BD",
+          "critico": true,
+          "notas": "SISE / Fenix; réplica DRP en LIBERTY.",
+          "palabras_clave": []
+        }
+      ]
+    },
+    {
+      "id": "nube",
+      "nombre": "Nube y aplicaciones",
+      "descripcion": "Servicios cloud y aplicaciones empresariales a vigilar.",
+      "palabras_clave": [],
+      "recursos": [
+        {
+          "codigo": "AWS",
+          "nombre": "AWS",
+          "terminos": [
+            "Amazon AWS",
+            "AWS"
+          ],
+          "responsable": "Arquitectura/Infraestructura",
+          "critico": true,
+          "notas": "~285 instancias EC2 Prod/Desarrollo según consolidado.",
+          "palabras_clave": []
+        },
+        {
+          "codigo": "AZURE",
+          "nombre": "Azure",
+          "terminos": [
+            "Microsoft Azure",
+            "Azure"
+          ],
+          "responsable": "Arquitectura/Infraestructura",
+          "critico": true,
+          "notas": "VMs y App Services en Azure (SARLAFT, Veeam, WVD).",
+          "palabras_clave": []
+        },
+        {
+          "codigo": "BIZAGI",
+          "nombre": "Bizagi",
+          "terminos": [
+            "Bizagi"
+          ],
+          "responsable": "Arquitectura/Infraestructura",
+          "critico": false,
+          "notas": "Ambientes de pruebas Bizagi en LIBERTY/CLARO.",
+          "palabras_clave": []
+        },
+        {
+          "codigo": "WORDPRESS",
+          "nombre": "WordPress",
+          "terminos": [
+            "WordPress"
+          ],
+          "responsable": "Equipo de desarrollo",
+          "critico": false,
+          "notas": "Aparece en vulnerabilidades previas del Registro; confirmar si aplica.",
+          "palabras_clave": []
+        }
+      ]
+    }
+  ]
+}
