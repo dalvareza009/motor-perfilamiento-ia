@@ -5,7 +5,7 @@
 > corridas. Bonos usa `BONOS_N8N_WEBHOOK_URL` y el path `bonos-semanales`;
 > Ciberseguridad debe usar su **propio** webhook y su propia variable.
 
-Archivo importable listo: `n8n/flujo_ciber_vulnerabilidades.json`
+Archivo importable listo: `n8n/ciberseguridad/flujo_vulnerabilidades.json`
 
 ---
 
@@ -27,7 +27,7 @@ Archivo importable listo: `n8n/flujo_ciber_vulnerabilidades.json`
 ## 1. Crear el flujo (importando el JSON)
 
 1. En n8n: **Workflows → Import from File** (o Ctrl+O → Import).
-2. Elige `flujo_ciber_vulnerabilidades.json`.
+2. Elige `flujo_vulnerabilidades.json`.
 3. Se crea el flujo **«Ciberseguridad · Vulnerabilidades (NVD/KEV)»** con:
 
 ```
