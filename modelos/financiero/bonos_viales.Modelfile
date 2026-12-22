@@ -1,5 +1,5 @@
 # Modelo local EXCLUSIVO para el monitor de noticias de bonos viales.
-# Crear/actualizar:  ollama create bonos-viales -f modelos\bonos_viales.Modelfile
+# Crear/actualizar:  ollama create bonos-viales -f modelos\financiero\bonos_viales.Modelfile
 # Base: el mismo qwen3:4b-instruct del motor; lo que cambia es el rol.
 FROM qwen3:4b-instruct
 

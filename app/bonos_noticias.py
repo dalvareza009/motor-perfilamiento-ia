@@ -857,7 +857,7 @@ def modelo_bonos():
     """Modelo local exclusivo de bonos (BONOS_OLLAMA_MODEL en el .env).
 
     Por defecto ``bonos-viales``: un Ollama creado solo para esta cartera
-    (modelos/bonos_viales.Modelfile), distinto del modelo general del motor.
+    (modelos/financiero/bonos_viales.Modelfile), distinto del modelo general del motor.
     """
     try:
         for linea in (RAIZ / ".env").read_text(encoding="utf-8").splitlines():

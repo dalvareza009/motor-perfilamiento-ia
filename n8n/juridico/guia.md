@@ -7,7 +7,7 @@
 > `ciber-vulnerabilidades`) y Jurídico usa `JURIDICO_N8N_WEBHOOK_URL`
 > (path `juridico-vigilancia-normativa`).
 
-Archivo importable listo: `n8n/flujo_juridico_vigilancia.json`
+Archivo importable listo: `n8n/juridico/flujo_vigilancia_normativa.json`
 
 ---
 
@@ -30,7 +30,7 @@ respaldo automático por Outlook/SMTP si n8n no responde.
 ## 1. Crear el flujo (importando el JSON)
 
 1. En n8n: **Workflows → Import from File** (o Ctrl+O → Import).
-2. Elige `flujo_juridico_vigilancia.json`.
+2. Elige `flujo_vigilancia_normativa.json`.
 3. Se crea el flujo **«Jurídico · Vigilancia Normativa (Alta Gerencia)»**:
 
 ```

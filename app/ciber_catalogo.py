@@ -2,7 +2,7 @@
 
 Equivalente al catalogo de bonos, pero separado por lenguaje / recurso:
 PHP, Python, Java, R, Angular, Linux, Windows, NGINX, IIS, VMware, SQL, etc.
-Queda en resultados_ciberseguridad/catalogo_ciber.json y se reutiliza en
+Queda en configuracion/ciberseguridad/catalogo.json y se reutiliza en
 cada corrida (2+ veces al dia). Palabras clave: globales, por categoria
 y por recurso; el usuario las edita desde la vista Ciberseguridad.
 """
@@ -15,7 +15,8 @@ from copy import deepcopy
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-RUTA = RAIZ / "resultados_ciberseguridad" / "catalogo_ciber.json"
+RUTA = RAIZ / "configuracion" / "ciberseguridad" / "catalogo.json"
+_RUTA_ANTERIOR = RAIZ / "resultados_ciberseguridad" / "catalogo_ciber.json"
 _LOCK = threading.Lock()
 
 
@@ -163,6 +164,9 @@ def _normalizar(datos):
 
 def leer():
     with _LOCK:
+        if not RUTA.is_file() and _RUTA_ANTERIOR.is_file():
+            RUTA.parent.mkdir(parents=True, exist_ok=True)
+            RUTA.write_text(_RUTA_ANTERIOR.read_text(encoding="utf-8"), encoding="utf-8")
         if not RUTA.is_file():
             datos = _semilla()
             RUTA.parent.mkdir(parents=True, exist_ok=True)

@@ -2,7 +2,7 @@
 
 Fuentes oficiales de consulta normativa (las del documento «Links de
 consulta normativa») + palabras clave editables. Todo queda en
-resultados_juridico/catalogo_juridico.json y se reutiliza en cada
+configuracion/juridico/catalogo.json y se reutiliza en cada
 corrida. Desde el visual Jurídico se pueden añadir/eliminar links,
 activar/desactivar fuentes y editar palabras clave (globales y por
 compañía: Global Seguros, CICOL, GICOL).
@@ -19,7 +19,8 @@ import threading
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-RUTA = RAIZ / "resultados_juridico" / "catalogo_juridico.json"
+RUTA = RAIZ / "configuracion" / "juridico" / "catalogo.json"
+_RUTA_ANTERIOR = RAIZ / "resultados_juridico" / "catalogo_juridico.json"
 _LOCK = threading.Lock()
 
 COMPANIAS = ("Global Seguros", "CICOL", "GICOL")
@@ -122,6 +123,9 @@ def _semilla():
 
 
 def leer():
+    if not RUTA.is_file() and _RUTA_ANTERIOR.is_file():
+        RUTA.parent.mkdir(parents=True, exist_ok=True)
+        RUTA.write_text(_RUTA_ANTERIOR.read_text(encoding="utf-8"), encoding="utf-8")
     try:
         datos = json.loads(RUTA.read_text(encoding="utf-8"))
         if isinstance(datos, dict) and datos.get("fuentes"):
