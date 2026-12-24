@@ -11,18 +11,20 @@ Archivo importable listo: `n8n/ciberseguridad/flujo_vulnerabilidades.json`
 
 ## 0. Antes de empezar (estado actual)
 
-- Hoy el motor de Ciberseguridad envía el correo **directo** (Outlook/SMTP)
-  al terminar cada corrida, con el Excel
+- El motor de Ciberseguridad entrega el resultado a este flujo al terminar
+  cada ejecución. n8n envía el correo con el Excel
   `Gestion_Vulnerabilidades_Boletines_Externos.xlsx` adjunto.
+- El HTML del correo es el que prepara el agente (`html_correo`), con las
+  tarjetas azules. El nodo **Condensar información** usa
+  `html: d.html_correo || ...`.
 - **Programación flexible (sin horario por defecto):** en el visual de
   Ciberseguridad se puede activar diario (una/varias horas), semanal
   (día(s) + hora) o cada X horas (intervalo). Viene apagada: si no la
-  configuras, la corrida solo sale a mano con «Ejecutar ahora».
-- Este flujo n8n es la vía **alternativa/complementaria**: n8n recibe el
-  resultado y manda el correo desde n8n.
-- Para que el motor lo dispare falta solo la integración en el motor:
-  una variable **nueva y separada** `CIBER_N8N_WEBHOOK_URL` (ver paso 6).
-  **No** cambies `BONOS_N8N_WEBHOOK_URL`: esa es solo de Bonos.
+  configuras, la ejecución solo sale a mano con «Ejecutar ahora».
+- La variable del webhook es `CIBER_N8N_WEBHOOK_URL`, separada de
+  `BONOS_N8N_WEBHOOK_URL`. **No** copies la URL de Bonos en la de Ciberseguridad.
+- `CIBER_CORREO_VIA=n8n`. Outlook de escritorio queda solo como respaldo
+  si n8n no responde.
 
 ## 1. Crear el flujo (importando el JSON)
 
@@ -105,9 +107,12 @@ Notas:
 Ya viene en el JSON importado. Hace tres cosas:
 
 1. Desenvuelve el payload (`$json.body ?? $json`, porque n8n lo envuelve).
-2. Arma `texto` (plano) y `html` (tabla Por recurso) y el `asunto`:
+2. Arma `texto` (plano) y `html` y el `asunto`:
    usa `asunto_sugerido` si viene; si no, lo construye con
    `EN PELIGRO posible` / `hay novedades` / `sin novedades`.
+   El HTML del correo debe ser el que prepara el agente:
+   `html: d.html_correo || html`. Así el mensaje conserva las tarjetas
+   azules. Si el nodo reconstruye una tabla, el correo llega con el diseño anterior.
 3. Convierte `excel_base64` en el binario `excel` para adjuntarlo.
 
 Si lo creas a mano: nodo **Code (Run Once for All Items)**, pega el
@@ -249,3 +254,5 @@ adaptable que arma «Preparar Teams»).
 | Llega dos veces | Motor por Outlook **y** n8n activos a la vez |
 | `destino` vacío | No hay destinatarios activos guardados en el visual |
 | Se mezcló con Bonos | Pegaste la URL/path de `bonos-semanales` en Ciber |
+
+Repositorio en GitHub: https://github.com/dalvareza009/motor-perfilamiento-ia

@@ -48,7 +48,7 @@ function bloquePalabrasClave({ titulo, lista, alcance, compania, alCambiar }) {
     try {
       const c = await post("/api/juridico/palabras-clave", { texto, alcance, compania: compania || null });
       input.value = "";
-      toast("Palabra clave guardada: se usará en las próximas corridas.", "ok");
+      toast("Palabra clave guardada: se usará en las próximas ejecuciones.", "ok");
       alCambiar(c);
     } catch (e) { toast(e.message, "error"); }
     finally { add.disabled = false; }
@@ -100,7 +100,7 @@ function bloqueDestinatarios(datos) {
     h("div", { class: "card-cab" }, h("h2", {}, "Correo a Alta Gerencia"),
       activos.size ? badge(`${activos.size} activo(s)`, "ok") : badge("Sin destinatarios", "peligro")),
     h("p", { class: "muted pequeño" },
-      "Destinatarios SOLO de Jurídico (no se mezcla con Bonos ni Ciberseguridad). Se guarda y se reutiliza en cada corrida."),
+      "Destinatarios SOLO de Jurídico (no se mezcla con Bonos ni Ciberseguridad). Se guarda y se reutiliza en cada ejecución."),
     zona,
     h("div", { class: "fila", style: { gap: "8px", flexWrap: "wrap", alignItems: "center" } }, input, add),
     guardar);
@@ -149,20 +149,20 @@ function bloqueAgenda(agenda, destino) {
         hora_semanal: horaSem.value || "08:00", cada_horas: Number(cada.value) || 24,
         horas_ventana: Number(ventana.value) || 168, enviar_correo: true, categoria_id: "",
       });
-      toast(a.activo ? `Programación guardada: ${a.descripcion}` : "Agenda apagada: solo corrida manual.", "ok");
+      toast(a.activo ? `Programación guardada: ${a.descripcion}` : "Agenda apagada: solo ejecución manual.", "ok");
       estadoTxt.textContent = `${a.descripcion}${a.activo && a.proxima ? ` Próxima: ${a.proxima.replace("T", " ")}.` : ""}`;
     } catch (e) { toast(e.message, "error"); }
     finally { guardar.disabled = false; }
   });
   return h("div", { class: "card pila" },
-    h("div", { class: "card-cab" }, h("h2", {}, "Programación de corridas"),
+    h("div", { class: "card-cab" }, h("h2", {}, "Programación de ejecuciones"),
       agenda.activo ? badge("Activa", "ok") : badge("Apagada — solo manual", "info")),
     h("p", { class: "muted pequeño" },
       "Sin horario impuesto: diario, semanal por día(s) o cada X horas. Sin programación, corre a mano con «Ejecutar ahora». " +
       `Correo activo (Alta Gerencia): ${destino || "(ninguno — agrégalo en «Correo a Alta Gerencia»)"}.`),
-    h("label", { class: "fila pequeño", style: { gap: "6px" } }, activo, "Activar corridas automáticas"),
+    h("label", { class: "fila pequeño", style: { gap: "6px" } }, activo, "Activar ejecuciones automáticas"),
     campo("Tipo de programación", modo), zonaDiario, zonaSemanal, zonaIntervalo,
-    campo("Ventana por corrida (horas hacia atrás)", ventana),
+    campo("Ventana por ejecución (horas hacia atrás)", ventana),
     guardar, estadoTxt);
 }
 
@@ -184,7 +184,7 @@ function bloqueFuentes(catalogo, alCambiar) {
         entidad: entidad.value.trim(), tipo: tipo.value, nombre: nombre.value.trim(),
         url: url.value.trim(), es_anual: anual.checked, notas: "",
       });
-      toast("Fuente guardada: se consultará en las próximas corridas.", "ok");
+      toast("Fuente guardada: se consultará en las próximas ejecuciones.", "ok");
       entidad.value = nombre.value = url.value = "";
       alCambiar(c);
     } catch (e) { toast(e.message, "error"); }
@@ -231,7 +231,7 @@ function bloqueFuentes(catalogo, alCambiar) {
 
 function pintarResumen(zona, resultado) {
   if (!resultado) {
-    zona.replaceChildren(alerta("Todavía no hay ninguna corrida. Ejecuta la primera con «Ejecutar ahora».", "info"));
+    zona.replaceChildren(alerta("Todavía no hay ninguna ejecución. Ejecuta la primera con «Ejecutar ahora».", "info"));
     return;
   }
   const a = resultado.analisis || {};
@@ -269,7 +269,7 @@ function pintarResumen(zona, resultado) {
         { titulo: "Fuente", valor: (n) => n.fuente },
         { titulo: "Enlace", valor: (n) => n.enlace },
       ], novedades, { vacioTexto: "Sin novedades en la franja." })),
-    h("div", { class: "card pila-sm" }, h("h2", {}, "Fuentes consultadas en esta corrida"),
+    h("div", { class: "card pila-sm" }, h("h2", {}, "Fuentes consultadas en esta ejecución"),
       tabla([
         { titulo: "Entidad", valor: (f) => f.entidad },
         { titulo: "Fuente", valor: (f) => f.fuente },
@@ -290,7 +290,7 @@ export async function render(cont) {
   let infoEstado = null;
 
   cont.append(
-    cabecera("Scraping Jurídico", "Vigilancia normativa oficial para Global Seguros, CICOL y GICOL. Apartado independiente: no comparte fuentes, correos ni corridas con los otros scrapings."),
+    cabecera("Scraping Jurídico", "Vigilancia normativa oficial para Global Seguros, CICOL y GICOL. Apartado independiente: no comparte fuentes, correos ni ejecuciones con los otros scrapings."),
     zonaAgenda, zonaDest, zonaPanel, zonaTarea, zonaResumen);
 
   function pintarPanel() {

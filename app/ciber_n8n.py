@@ -37,11 +37,15 @@ except ImportError:
     pass
 
 try:
-    from app import bonos_correo
-    from app.bonos_correo import _get, destino
+    from app import bonos_correo, ciber_destinatarios, ciber_vuln
+    from app.bonos_correo import _get
+    from app.ciber_destinatarios import destino
 except ImportError:
     import bonos_correo  # type: ignore
-    from bonos_correo import _get, destino  # type: ignore
+    import ciber_destinatarios  # type: ignore
+    import ciber_vuln  # type: ignore
+    from bonos_correo import _get  # type: ignore
+    from ciber_destinatarios import destino  # type: ignore
 
 # Grupo de Teams (chat de grupo, no canal) indicado por la usuaria.
 TEAMS_CHAT_ID_DEFECTO = "19:8585099d3aa643b9bc573350e8f25b68@thread.v2"
@@ -96,7 +100,7 @@ def mensaje_teams(resultado):
         f"Nuevas: {a.get('nuevos', 0)} - En peligro: {a.get('en_peligro', 0)} - "
         f"Filas nuevas en el Registro: {a.get('agregados_excel', 0)}",
         "",
-        "Revisa el correo de esta corrida: ahi va adjunto el Excel acumulativo "
+        "Revisa el correo de esta ejecución: ahi va adjunto el Excel acumulativo "
         "Gestion_Vulnerabilidades_Boletines_Externos.xlsx (Registro + Tablero KPI). "
         "En Teams solo va este resumen, sin adjunto.",
         "EN PELIGRO = CVE critica o con explotacion activa (CISA KEV) que coincide "
@@ -142,6 +146,8 @@ def construir_payload(resultado, correo_desde_n8n=True):
         "teams_link": teams_link(),
         "mensaje_teams": mensaje_teams(resultado),
         "enviar_correo_desde_n8n": bool(correo_desde_n8n),
+        # Correo ya armado con la plantilla común de los scrapings.
+        "html_correo": ciber_vuln.construir_html(resultado),
     }
 
 

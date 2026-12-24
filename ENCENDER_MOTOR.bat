@@ -1,9 +1,10 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title MOTOR http://127.0.0.1:8000
+title Agente de Web Scraping - Global Seguros - http://127.0.0.1:8000
 echo.
-echo  Motor perfilamiento IA
+echo  Agente de Web Scraping - Global Seguros
+echo  Repositorio: https://github.com/dalvareza009/motor-perfilamiento-ia
 echo  URL: http://127.0.0.1:8000
 echo  NO CIERRES esta ventana
 echo.

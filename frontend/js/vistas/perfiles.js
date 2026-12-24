@@ -1313,7 +1313,7 @@ function vistaAutorizados() {
 
   cargar();
   return h("div", { class: "pila" },
-    alerta("Esta lista se llena sola cuando extraes URLs en Redes: el nombre sale del perfil. También puedes cargar personas a mano si ya las tienes. Hasta 50 perfiles por corrida.", "info"),
+    alerta("Esta lista se llena sola cuando extraes URLs en Redes: el nombre sale del perfil. También puedes cargar personas a mano si ya las tienes. Hasta 50 perfiles por ejecución.", "info"),
     zonaAvisos,
     h("div", { class: "barra-acciones" }, h("span", { class: "espaciador" }), bLeerTodos, bGuardar),
     zonaTareas, zona);

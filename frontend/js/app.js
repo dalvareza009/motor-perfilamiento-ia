@@ -10,11 +10,11 @@ const VISTAS = [
   { id: "clientes", texto: "Clientes", icono: "users", permiso: "listar", cargar: () => import("./vistas/clientes.js") },
   { id: "borradores", texto: "Borradores", icono: "mail", permiso: "ver_mensajes", cargar: () => import("./vistas/borradores.js") },
   { id: "conocimiento", texto: "Conocimiento", icono: "book", permiso: "admin_conocimiento", cargar: () => import("./vistas/conocimiento.js") },
-  { id: "perfiles", texto: "Perfiles públicos", icono: "idcard", permiso: "admin_perfiles", cargar: () => import("./vistas/perfiles.js?v=20261127ficha") },
+  { id: "perfiles", texto: "Perfiles públicos", icono: "idcard", permiso: "admin_perfiles", cargar: () => import("./vistas/perfiles.js?v=20261223ejec") },
   { id: "mensajes-prueba", texto: "Mensajes de prueba", icono: "whatsapp", permiso: "admin_perfiles", cargar: () => import("./vistas/mensajes_prueba.js") },
-  { id: "bonos", texto: "Bonos", icono: "shield", permiso: "admin_bonos", cargar: () => import("./vistas/bonos.js?v=20261214nav") },
-  { id: "ciber", texto: "Ciberseguridad", icono: "alert", permiso: "admin_ciber", cargar: () => import("./vistas/ciber.js?v=20261221ciber4") },
-  { id: "juridico", texto: "Jurídico", icono: "book", permiso: "admin_juridico", cargar: () => import("./vistas/juridico.js?v=20261221jur3") },
+  { id: "bonos", texto: "Bonos", icono: "shield", permiso: "admin_bonos", cargar: () => import("./vistas/bonos.js?v=20261223ejec") },
+  { id: "ciber", texto: "Ciberseguridad", icono: "alert", permiso: "admin_ciber", cargar: () => import("./vistas/ciber.js?v=20261223fuentes3") },
+  { id: "juridico", texto: "Jurídico", icono: "book", permiso: "admin_juridico", cargar: () => import("./vistas/juridico.js?v=20261223ejec") },
   { id: "duplicados", texto: "Duplicados", icono: "merge", permiso: "admin_clientes", cargar: () => import("./vistas/duplicados.js") },
   { id: "auditoria", texto: "Auditoría", icono: "shield", permiso: "ver_auditoria", cargar: () => import("./vistas/auditoria.js") },
 ];
@@ -23,7 +23,7 @@ const VISTAS = [
 const SCRAPINGS = [
   { id: "mercadeo", titulo: "Scraping Mercadeo", texto: "Perfiles, segmentos, clientes y borradores. Tiene roles: Analista, Asesor y Administrador.", icono: "users" },
   { id: "financiero", titulo: "Scraping Financiero", texto: "Monitor de noticias de bonos. Sin roles: entras directo.", icono: "shield" },
-  { id: "ciber", titulo: "Scraping Ciberseguridad", texto: "Vigilancia de vulnerabilidades (NVD + CISA KEV). Sin roles: entras directo.", icono: "alert" },
+  { id: "ciber", titulo: "Scraping Ciberseguridad", texto: "Vigilancia de vulnerabilidades (NVD, CVE.org y CISA KEV). Sin roles: entras directo.", icono: "alert" },
   { id: "juridico", titulo: "Scraping Jurídico", texto: "Vigilancia normativa oficial para Global Seguros, CICOL y GICOL. Sin roles: entras directo.", icono: "book" },
 ];
 
@@ -135,7 +135,7 @@ function pantallaIngreso() {
   zonaRoles,
   boton,
   h("p", { class: "muted pequeño" },
-    "Cada scraping es independiente: no comparte menú, datos ni corridas con los otros."),
+    "Cada scraping es independiente: no comparte menú, datos ni ejecuciones con los otros."),
   h("div", { class: "fila" }, h("span", { class: "muted pequeño" }, "Servicios:"), estadoServ));
 
   function pintarIngreso() {

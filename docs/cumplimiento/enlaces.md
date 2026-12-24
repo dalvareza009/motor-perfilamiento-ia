@@ -46,3 +46,5 @@ Lista de consulta rápida. Las tarifas y políticas pueden cambiar; verificar la
 - [proveedores-extraccion.pdf](./proveedores-extraccion.pdf)
 - [fuentes-oficiales.pdf](./fuentes-oficiales.pdf)
 - [guia.md](./guia.md)
+
+Repositorio en GitHub: https://github.com/dalvareza009/motor-perfilamiento-ia

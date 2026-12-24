@@ -1170,7 +1170,7 @@ def ejecutar(horas_ventana=168, fecha_desde=None, fecha_hasta=None, tarea=None,
         if fin_dt <= inicio_dt:
             raise ValueError("Franja inválida: «hasta» debe ser posterior a «desde».")
         if fin_dt - inicio_dt > timedelta(days=366):
-            raise ValueError("Franja demasiado amplia: máximo 366 días por corrida.")
+            raise ValueError("Franja demasiado amplia: máximo 366 días por ejecución.")
         modo_franja = "rango"
     else:
         fin_dt = ahora
@@ -1338,7 +1338,7 @@ def ejecutar(horas_ventana=168, fecha_desde=None, fecha_hasta=None, tarea=None,
                   f"potencial para la compañía ({len(proyectos)} proyecto(s) para comentarios, "
                   f"{len(expedidas)} expedida(s)) y {len(nuevas) - len(con_impacto)} sin "
                   f"impacto identificado (revisión manual) en {len(fuentes)} fuente(s) oficiales. "
-                  f"{len(repetidas)} ya se habían reportado en corridas anteriores (no se repiten "
+                  f"{len(repetidas)} ya se habían reportado en ejecuciones anteriores (no se repiten "
                   f"en el correo); {len(fuera_franja)} tenían fecha de publicación fuera de la franja "
                   f"y se descartaron; {len(sin_fecha)} nueva(s) sin fecha de publicación en la fuente.")
     analisis = {"resumen_ejecutivo": resumen_ej, "total": len(novedades),
@@ -1428,7 +1428,7 @@ def _escribir_excel(resultado, novedades, estados):
                    n["fechas_relevantes"], n["vigencia"], n["limite_comentarios"],
                    (f"{n['fecha_publicacion_texto']} ({n['origen_fecha']})" if n["fecha_publicacion"]
                     else "Sin fecha de publicación en la fuente")
-                   + (" · Ya reportada en corrida anterior" if n.get("ya_reportada") else ""),
+                   + (" · Ya reportada en una ejecución anterior" if n.get("ya_reportada") else ""),
                    n["fecha_scraping"],
                    n["fuente"], n["entidad"], n["enlace"]]
         for j, v in enumerate(valores, start=1):
@@ -1454,7 +1454,9 @@ def _escribir_excel(resultado, novedades, estados):
             s.column_dimensions[get_column_letter(j)].width = a
         s.freeze_panes = "A2"
 
-    hoja("Novedades_corrida",
+    if "Novedades_corrida" in wb.sheetnames:
+        del wb["Novedades_corrida"]
+    hoja("Novedades_ejecucion",
          ["Título", "Tipo", "Compañía(s)", "Sector(es)", "Procesos", "Fecha de publicación",
           "Origen de la fecha", "Estado", "Lectura del contenido",
           "Fecha scraping", "Fuente", "Enlace"],

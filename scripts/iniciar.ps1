@@ -17,7 +17,8 @@ Get-Content .env | ForEach-Object {
     if ($_ -match "^\s*DEMO_CLAVE\s*=\s*(.+)$") { $script:clave = $Matches[1].Trim() }
 }
 
-Write-Host "Abre en Chrome: http://127.0.0.1:8000"
-Write-Host "Clave de acceso: $clave"
-Write-Host "Rol: Administrador."
+Write-Host "Agente de Web Scraping - Global Seguros"
+Write-Host "Abre en Chrome: http://127.0.0.1:8000 y elige el scraping: Mercadeo, Financiero, Ciberseguridad o Juridico."
+Write-Host "Clave de acceso de Mercadeo: $clave"
+Write-Host "Repositorio: https://github.com/dalvareza009/motor-perfilamiento-ia"
 .\.venv\Scripts\python.exe -m app.api

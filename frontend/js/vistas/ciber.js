@@ -4,7 +4,7 @@
 import { del, get, post, put, sesion } from "../api.js";
 import { estado } from "../estado.js";
 import { seguirTarea } from "../tarea.js";
-import { alerta, badge, cabecera, campo, cargando, errorCaja, h, icono, num, tabla, toast } from "../ui.js";
+import { alerta, badge, cabecera, campo, cargando, errorCaja, h, icono, num, poner, tabla, toast } from "../ui.js";
 
 function nivelBadge(nivel) {
   return badge(nivel || "—", nivel === "EN PELIGRO" ? "peligro" : nivel === "REVISAR" ? "warn" : "ok");
@@ -24,7 +24,7 @@ async function descargarExcel() {
 
 function pintarResumen(zona, resultado) {
   if (!resultado) {
-    zona.replaceChildren(alerta("Todavía no hay ninguna corrida. Ejecuta la primera con el botón de abajo.", "info"));
+    zona.replaceChildren(alerta("Todavía no hay ninguna ejecución. Ejecuta la primera con el botón de abajo.", "info"));
     return;
   }
   const a = resultado.analisis || {};
@@ -59,8 +59,8 @@ function pintarResumen(zona, resultado) {
         { titulo: "Detalle", valor: (p) => p.detalle || "—" },
       ], a.por_recurso || [], { vacioTexto: "Sin análisis por recurso." })),
     (a.hallazgos || []).length ? h("div", { class: "card pila-sm" },
-      h("h2", {}, "Hallazgos de esta corrida"),
-      h("p", { class: "muted pequeño" }, "Fecha de publicación = cuándo salió la vulnerabilidad en NVD/CISA · Fecha del scraping = cuándo la encontró esta corrida."),
+      h("h2", {}, "Hallazgos de esta ejecución"),
+      h("p", { class: "muted pequeño" }, "Fecha de publicación = cuándo salió la vulnerabilidad en NVD/CISA · Fecha del scraping = cuándo la encontró esta ejecución."),
       tabla([
         { titulo: "CVE", valor: (x) => x.cve },
         { titulo: "Recurso", valor: (x) => x.recurso },
@@ -104,7 +104,7 @@ function bloquePalabrasClave({ titulo, lista, alcance, categoriaId, codigoRecurs
         texto, alcance, categoria_id: categoriaId || null, codigo_bono: codigoRecurso || null,
       });
       input.value = "";
-      toast("Palabra clave guardada: se usará en las próximas corridas.", "ok");
+      toast("Palabra clave guardada: se usará en las próximas ejecuciones.", "ok");
       alCambiar(cat);
     } catch (e) { toast(e.message, "error"); }
     finally { add.disabled = false; }
@@ -112,58 +112,196 @@ function bloquePalabrasClave({ titulo, lista, alcance, categoriaId, codigoRecurs
   input.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); add.click(); } });
   return h("div", { class: "pila-sm bloque-kw" },
     h("h3", { class: "pequeño" }, titulo),
-    h("p", { class: "muted pequeño" }, "Se guardan y se reutilizan en cada corrida."),
+    h("p", { class: "muted pequeño" }, "Se guardan y se reutilizan en cada ejecución."),
     zona,
     h("div", { class: "fila", style: { gap: "8px", flexWrap: "wrap", alignItems: "center" } }, input, add));
 }
 
+const CORREO_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const nuevoId = () => Math.random().toString(36).slice(2, 12);
+
 function bloqueDestinatarios(datos, alCambiar) {
-  let lista = [...(datos?.lista || [])];
-  let activos = new Set(datos?.activos || []);
-  const zona = h("div", { class: "pila-sm" });
-  const input = h("input", { type: "email", placeholder: "correo@empresa.com", style: { minWidth: "240px", flex: "1" } });
-  function pintar() {
-    zona.replaceChildren(
-      ...(lista.length ? lista.map((correo) => {
-        const check = h("input", { type: "checkbox", checked: activos.has(correo) });
-        check.addEventListener("change", () => { check.checked ? activos.add(correo) : activos.delete(correo); });
-        const quitar = h("button", { class: "btn btn-sm btn-peligro", type: "button" }, "Quitar");
-        quitar.addEventListener("click", () => { lista = lista.filter((x) => x !== correo); activos.delete(correo); pintar(); });
-        return h("div", { class: "fila", style: { gap: "8px", alignItems: "center" } },
-          h("label", { class: "fila pequeño", style: { gap: "6px" } }, check, correo), quitar);
-      }) : [h("p", { class: "muted pequeño" }, "⚠ Sin correos: agrega al menos uno y déjalo activo, o el correo de la corrida NO saldrá.")]));
+  // Grupos editables: nombre del grupo, personas (nombre + correo), marcar
+  // una persona, un grupo entero o varios grupos. Nada se aplica hasta «Guardar».
+  let grupos = JSON.parse(JSON.stringify(datos?.grupos || []));
+  let guardado = JSON.stringify(grupos);
+  let editando = null; // { tipo: "grupo" | "miembro", id }
+  const abiertos = new Set(); // listas de destinatarios desplegadas dentro de cada caja
+  const cabecera = h("div", { class: "card-cab" });
+  const resumen = h("div", { class: "dest-resumen" });
+  const zona = h("div", { class: "dest-grupos" });
+  const estadoGuardado = h("span", { class: "pequeño" });
+
+  const pendientes = () => JSON.stringify(grupos) !== guardado;
+  const marcados = () => {
+    const vistos = new Set();
+    for (const g of grupos) for (const m of g.miembros) if (m.activo) vistos.add(m.correo);
+    return [...vistos];
+  };
+  const correoValido = (v) => CORREO_RE.test(v);
+  const nombreRepetido = (nombre, exceptoId) =>
+    grupos.some((g) => g.id !== exceptoId && g.nombre.toLowerCase() === nombre.toLowerCase());
+
+  function pintarCabecera() {
+    const n = marcados().length;
+    const gruposMarcados = grupos.filter((g) => g.miembros.some((m) => m.activo)).length;
+    poner(cabecera,
+      h("h2", {}, "Correo de la ejecución"),
+      n ? badge(`${n} destinatario(s) en ${gruposMarcados} grupo(s)`, "ok") : badge("Sin destinatarios", "peligro"),
+      pendientes() ? badge("Cambios sin guardar", "warn") : null);
+    const lista = marcados();
+    poner(resumen,
+      h("b", {}, "El correo saldrá a: "),
+      lista.length ? lista.join("; ") : "nadie. Marca al menos una persona o el correo NO saldrá.");
+    resumen.classList.toggle("dest-resumen-vacio", !lista.length);
+    estadoGuardado.textContent = pendientes() ? "Tienes cambios sin guardar." : "Todo guardado.";
+    estadoGuardado.className = `pequeño ${pendientes() ? "dest-pendiente" : "muted"}`;
   }
-  pintar();
-  const add = h("button", { class: "btn btn-sm", type: "button" }, "Añadir correo");
-  add.addEventListener("click", () => {
-    const v = (input.value || "").trim().toLowerCase();
-    if (!v || !v.includes("@")) { toast("Escribe un correo válido.", "error"); return; }
-    if (!lista.includes(v)) lista.push(v);
-    activos.add(v);
-    input.value = "";
+
+  function filaMiembro(g, m) {
+    if (editando?.tipo === "miembro" && editando.id === m.id) {
+      const nombre = h("input", { type: "text", value: m.nombre, placeholder: "Nombre", "aria-label": "Nombre" });
+      const correo = h("input", { type: "email", value: m.correo, placeholder: "correo@empresa.com", "aria-label": "Correo" });
+      const aceptar = () => {
+        const c = correo.value.trim().toLowerCase();
+        if (!correoValido(c)) { toast("Escribe un correo válido.", "error"); return; }
+        if (g.miembros.some((x) => x.id !== m.id && x.correo === c)) { toast("Ese correo ya está en este grupo.", "error"); return; }
+        m.nombre = nombre.value.trim(); m.correo = c; editando = null; abiertos.add(g.id); pintar();
+      };
+      correo.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); aceptar(); } });
+      nombre.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); aceptar(); } });
+      return h("div", { class: "dest-miembro dest-editando" },
+        h("span", {}), nombre, correo,
+        h("div", { class: "dest-acciones" },
+          h("button", { class: "btn btn-sm btn-primario", type: "button", onclick: aceptar }, "Listo"),
+          h("button", { class: "btn btn-sm", type: "button", onclick: () => { editando = null; pintar(); } }, "Cancelar")));
+    }
+    const check = h("input", { type: "checkbox", checked: m.activo, "aria-label": `Enviar a ${m.nombre || m.correo}` });
+    check.addEventListener("change", () => { m.activo = check.checked; abiertos.add(g.id); pintar(); });
+    return h("div", { class: `dest-miembro${m.activo ? " dest-activo" : ""}` },
+      check,
+      h("span", { class: "dest-nombre" }, m.nombre || h("span", { class: "muted" }, "Sin nombre")),
+      h("span", { class: "dest-correo" }, m.correo),
+      h("div", { class: "dest-acciones" },
+        h("button", { class: "btn btn-sm", type: "button", onclick: () => { editando = { tipo: "miembro", id: m.id }; abiertos.add(g.id); pintar(); } }, "Editar"),
+        h("button", { class: "btn btn-sm btn-peligro-suave", type: "button", onclick: () => {
+          g.miembros = g.miembros.filter((x) => x.id !== m.id); abiertos.add(g.id); pintar();
+        } }, "Quitar")));
+  }
+
+  function tarjetaGrupo(g) {
+    const activos = g.miembros.filter((m) => m.activo).length;
+    const todos = h("input", { type: "checkbox", checked: g.miembros.length > 0 && activos === g.miembros.length,
+      disabled: !g.miembros.length, "aria-label": `Marcar todo ${g.nombre}` });
+    todos.indeterminate = activos > 0 && activos < g.miembros.length;
+    todos.addEventListener("change", () => { g.miembros.forEach((m) => { m.activo = todos.checked; }); pintar(); });
+
+    let titulo;
+    if (editando?.tipo === "grupo" && editando.id === g.id) {
+      const nombre = h("input", { type: "text", value: g.nombre, "aria-label": "Nombre del grupo", style: { maxWidth: "260px" } });
+      const aceptar = () => {
+        const v = nombre.value.trim().replace(/\s+/g, " ");
+        if (!v) { toast("El grupo necesita un nombre.", "error"); return; }
+        if (nombreRepetido(v, g.id)) { toast("Ya existe un grupo con ese nombre.", "error"); return; }
+        g.nombre = v; editando = null; pintar();
+      };
+      nombre.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); aceptar(); } });
+      titulo = h("div", { class: "fila", style: { gap: "6px", flex: "1" } }, nombre,
+        h("button", { class: "btn btn-sm btn-primario", type: "button", onclick: aceptar }, "Listo"),
+        h("button", { class: "btn btn-sm", type: "button", onclick: () => { editando = null; pintar(); } }, "Cancelar"));
+      setTimeout(() => nombre.focus(), 0);
+    } else {
+      titulo = h("label", { class: "dest-grupo-titulo" }, todos, h("b", {}, g.nombre),
+        h("span", { class: "muted pequeño" }, g.miembros.length ? `${activos} de ${g.miembros.length} marcado(s)` : "Sin personas"));
+    }
+
+    const nombreNuevo = h("input", { type: "text", placeholder: "Nombre", "aria-label": `Nombre de la persona en ${g.nombre}` });
+    const correoNuevo = h("input", { type: "email", placeholder: "correo@empresa.com", "aria-label": `Correo de la persona en ${g.nombre}` });
+    const agregar = () => {
+      const c = correoNuevo.value.trim().toLowerCase();
+      if (!correoValido(c)) { toast("Escribe un correo válido.", "error"); return; }
+      if (g.miembros.some((m) => m.correo === c)) { toast("Ese correo ya está en este grupo.", "error"); return; }
+      g.miembros.push({ id: nuevoId(), nombre: nombreNuevo.value.trim(), correo: c, activo: true });
+      abiertos.add(g.id);
+      pintar();
+    };
+    for (const campo of [nombreNuevo, correoNuevo]) {
+      campo.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); agregar(); } });
+    }
+
+    const abierto = abiertos.has(g.id);
+    const alternar = h("button", {
+      class: "dest-desplegar", type: "button",
+      "aria-expanded": abierto ? "true" : "false",
+      onclick: () => { abierto ? abiertos.delete(g.id) : abiertos.add(g.id); pintar(); },
+    }, h("span", { "aria-hidden": "true" }, abierto ? "▾" : "▸"),
+      abierto ? "Ocultar destinatarios" : `Ver destinatarios (${g.miembros.length})`);
+
+    return h("div", { class: `dest-grupo${activos ? " dest-grupo-activo" : ""}` },
+      h("div", { class: "dest-grupo-cab" }, titulo,
+        editando?.tipo === "grupo" && editando.id === g.id ? null : h("div", { class: "dest-acciones" },
+          h("button", { class: "btn btn-sm", type: "button", onclick: () => { editando = { tipo: "grupo", id: g.id }; pintar(); } }, "Renombrar"),
+          h("button", { class: "btn btn-sm btn-peligro-suave", type: "button", onclick: () => {
+            if (g.miembros.length && !confirm(`¿Quitar el grupo «${g.nombre}» con sus ${g.miembros.length} persona(s)?`)) return;
+            grupos = grupos.filter((x) => x.id !== g.id); abiertos.delete(g.id); pintar();
+          } }, "Quitar grupo"))),
+      g.miembros.length
+        ? alternar
+        : h("p", { class: "muted pequeño dest-vacio" }, "Todavía no hay personas en este grupo."),
+      abierto && g.miembros.length
+        ? h("div", { class: "dest-miembros" }, g.miembros.map((m) => filaMiembro(g, m)))
+        : null,
+      h("div", { class: "dest-agregar" }, nombreNuevo, correoNuevo,
+        h("button", { class: "btn btn-sm", type: "button", onclick: agregar }, "Añadir persona")));
+  }
+
+  function pintar() {
+    pintarCabecera();
+    poner(zona, ...(grupos.length ? grupos.map(tarjetaGrupo)
+      : [h("p", { class: "muted pequeño" }, "No hay grupos. Crea uno abajo para añadir destinatarios.")]));
+  }
+
+  const nombreGrupo = h("input", { type: "text", placeholder: "Nombre del nuevo grupo", "aria-label": "Nombre del nuevo grupo", style: { maxWidth: "280px" } });
+  const crearGrupo = () => {
+    const v = nombreGrupo.value.trim().replace(/\s+/g, " ");
+    if (!v) { toast("Escribe el nombre del grupo.", "error"); return; }
+    if (nombreRepetido(v)) { toast("Ya existe un grupo con ese nombre.", "error"); return; }
+    const id = nuevoId();
+    grupos.push({ id, nombre: v, miembros: [] });
+    abiertos.add(id);
+    nombreGrupo.value = "";
     pintar();
-  });
+  };
+  nombreGrupo.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); crearGrupo(); } });
+
   const guardar = h("button", { class: "btn btn-primario", type: "button" }, "Guardar destinatarios");
   guardar.addEventListener("click", async () => {
+    if (editando) { toast("Termina la edición pendiente con «Listo» antes de guardar.", "error"); return; }
     guardar.disabled = true;
     try {
-      const r = await put("/api/ciber/destinatarios", { lista, activos: [...activos] });
-      lista = [...r.lista]; activos = new Set(r.activos);
+      const r = await put("/api/ciber/destinatarios", { grupos });
+      grupos = JSON.parse(JSON.stringify(r.grupos || []));
+      guardado = JSON.stringify(grupos);
       pintar();
-      toast(r.activos.length ? `Correo saldrá a: ${r.activos.join("; ")}` : "Guardado, pero sin correos activos el correo NO saldrá.", r.activos.length ? "ok" : "error");
+      const lista = marcados();
+      toast(lista.length ? `Correo saldrá a ${lista.length} destinatario(s).` : "Guardado, pero sin personas marcadas el correo NO saldrá.", lista.length ? "ok" : "error");
       if (alCambiar) alCambiar(r);
     } catch (e) { toast(e.message, "error"); }
     finally { guardar.disabled = false; }
   });
+
+  pintar();
   return h("div", { class: "card pila" },
-    h("div", { class: "card-cab" }, h("h2", {}, "Correo de la corrida"),
-      activos.size ? badge(`${activos.size} activo(s)`, "ok") : badge("Sin destinatarios", "peligro")),
+    cabecera,
     h("p", { class: "muted pequeño" },
-      "A quién le llega el correo con el Excel (y el aviso de Teams sale del mismo resumen). " +
-      "Se guarda y se reutiliza en cada corrida hasta que lo cambies. Sin correos activos, el correo no sale."),
+      "Organiza a quién le llega el correo con el Excel por grupos. Marca un grupo entero con su casilla, o despliega la lista para elegir, editar o quitar a una persona. " +
+      "Puedes renombrar grupos y añadir destinatarios en cada caja. " +
+      "Lo guardado se reutiliza en cada ejecución; si una persona está en varios grupos, recibe un solo correo."),
+    resumen,
     zona,
-    h("div", { class: "fila", style: { gap: "8px", flexWrap: "wrap", alignItems: "center" } }, input, add),
-    guardar);
+    h("div", { class: "dest-nuevo-grupo" }, nombreGrupo,
+      h("button", { class: "btn btn-sm", type: "button", onclick: crearGrupo }, "Añadir grupo")),
+    h("div", { class: "fila", style: { gap: "12px", alignItems: "center" } }, guardar, estadoGuardado));
 }
 
 function bloqueAgenda(agenda, destino) {
@@ -215,24 +353,24 @@ function bloqueAgenda(agenda, destino) {
         hora_semanal: horaSem.value || "08:00", cada_horas: Number(cada.value) || 12,
         horas_ventana: Number(ventana.value) || 24, enviar_correo: true, categoria_id: "",
       });
-      toast(a.activo ? `Programación guardada: ${a.descripcion}` : "Agenda apagada: solo corrida manual.", "ok");
+      toast(a.activo ? `Programación guardada: ${a.descripcion}` : "Agenda apagada: solo ejecución manual.", "ok");
       estadoTxt.textContent = `${a.descripcion}${a.activo && a.proxima ? ` Próxima: ${a.proxima.replace("T", " ")}.` : ""}`;
     } catch (e) { toast(e.message, "error"); }
     finally { guardar.disabled = false; }
   });
   return h("div", { class: "card pila" },
-    h("div", { class: "card-cab" }, h("h2", {}, "Programación de corridas"),
+    h("div", { class: "card-cab" }, h("h2", {}, "Programación de ejecuciones"),
       agenda.activo ? badge("Activa", "ok") : badge("Apagada — solo manual", "info")),
     h("p", { class: "muted pequeño" },
       "Tú decides cuándo corre: a una hora, en días puntuales o cada cierto intervalo. " +
       "Sin programación también puedes correr a mano con «Ejecutar ahora» (abajo, en Ejecutar vigilancia). " +
-      `Fuentes: NVD (NIST) + CISA KEV + boletines CISA. Correo activo: ${destino || "(ninguno — agrégalo abajo en «Correo de la corrida»)"}. ` +
+      `Fuentes: NVD (NIST) + CVE.org + CISA KEV + boletines CISA. Correo activo: ${destino || "(ninguno — agrégalo abajo en «Correo de la ejecución»)"}. ` +
       "Al terminar, el aviso va al correo (con el Excel) y al grupo de Teams de Ciberseguridad."),
-    h("label", { class: "fila pequeño", style: { gap: "6px" } }, activo, "Activar corridas automáticas"),
+    h("label", { class: "fila pequeño", style: { gap: "6px" } }, activo, "Activar ejecuciones automáticas"),
     campo("Tipo de programación", modo),
     zonaDiario, zonaSemanal, zonaIntervalo,
     h("div", { class: "fila", style: { gap: "16px", flexWrap: "wrap", alignItems: "end" } },
-      campo("Ventana por corrida (horas hacia atrás)", ventana)),
+      campo("Ventana por ejecución (horas hacia atrás)", ventana)),
     guardar, estadoTxt);
 }
 
@@ -280,9 +418,124 @@ function publicarCatalogo(cat) {
   window.dispatchEvent(new CustomEvent("ciber-catalogo", { detail: cat }));
 }
 
+function usoFuente(f) {
+  return f.consulta === "catalogo" ? "Referencia" : "Se consulta";
+}
+
+function bloqueFuentes(inicial, alCambiar) {
+  let fuentes = inicial || [];
+  let editando = null;
+  const zona = h("div", { class: "card pila" });
+  const nombre = h("input", { placeholder: "Nombre (p. ej. CVE.org)", style: { minWidth: "180px", flex: "1" } });
+  const url = h("input", { placeholder: "https://…", style: { minWidth: "240px", flex: "1" } });
+  const que = h("input", { placeholder: "Qué trae", style: { minWidth: "200px", flex: "1" } });
+  const consulta = h("input", { placeholder: "Enlace que se descarga (opcional)", style: { minWidth: "240px", flex: "1" } });
+
+  function pintar() {
+    const activas = fuentes.filter((f) => f.activa !== false).length;
+    const filas = fuentes.map((f) => {
+      if (editando === f.id) {
+        const n = h("input", { value: f.nombre, "aria-label": "Nombre de la página" });
+        const u = h("input", { value: f.url, "aria-label": "Página" });
+        const q = h("input", { value: f.que || "", "aria-label": "Qué trae" });
+        const c = h("input", { value: f.url_consulta || f.url, "aria-label": "Enlace que se consulta" });
+        return {
+          ...f,
+          _activa: "—",
+          _nombre: n,
+          _que: q,
+          _url: h("div", { class: "pila-sm" }, u, c),
+          _uso: usoFuente(f),
+          _acc: h("div", { class: "fila", style: { gap: "4px" } },
+            h("button", { class: "btn btn-sm btn-primario", type: "button", onclick: async () => {
+              try {
+                const vista = await put(`/api/ciber/fuentes/${f.id}`, {
+                  nombre: n.value.trim(), url: u.value.trim(), que: q.value.trim(),
+                  url_consulta: c.value.trim(), tipo: f.tipo || "Otra",
+                });
+                fuentes = vista.fuentes || [];
+                editando = null;
+                toast("Página actualizada. Se usará en las próximas ejecuciones.", "ok");
+                pintar();
+                alCambiar?.(fuentes);
+              } catch (e) { toast(e.message, "error"); }
+            } }, "Guardar"),
+            h("button", { class: "btn btn-sm", type: "button", onclick: () => { editando = null; pintar(); } }, "Cancelar")),
+        };
+      }
+      return {
+        ...f,
+        _activa: h("input", {
+          type: "checkbox", checked: f.activa !== false,
+          onchange: async (ev) => {
+            try {
+              const vista = await put(`/api/ciber/fuentes/${f.id}/activa`, { activa: ev.target.checked });
+              fuentes = vista.fuentes || [];
+              pintar();
+              alCambiar?.(fuentes);
+            } catch (e) { toast(e.message, "error"); ev.target.checked = !ev.target.checked; }
+          },
+        }),
+        _nombre: f.nombre,
+        _que: f.que || "—",
+        _url: h("div", { class: "pila-sm" },
+          h("a", { href: f.url, target: "_blank", rel: "noopener" }, f.url),
+          f.url_consulta && f.url_consulta !== f.url
+            ? h("span", { class: "muted pequeño" }, `Consulta: ${f.url_consulta}`) : null),
+        _uso: usoFuente(f),
+        _acc: h("div", { class: "fila", style: { gap: "4px" } },
+          h("button", { class: "btn btn-sm", type: "button", onclick: () => { editando = f.id; pintar(); } }, "Editar"),
+          h("button", { class: "btn btn-sm btn-peligro", type: "button", onclick: async () => {
+            if (!confirm(`¿Quitar la página «${f.nombre}»?`)) return;
+            try {
+              const vista = await del(`/api/ciber/fuentes/${f.id}`);
+              fuentes = vista.fuentes || [];
+              toast("Página eliminada.", "ok");
+              pintar();
+              alCambiar?.(fuentes);
+            } catch (e) { toast(e.message, "error"); }
+          } }, "Eliminar")),
+      };
+    });
+    poner(zona,
+      h("div", { class: "card-cab" }, h("h2", {}, "Páginas del scraping"),
+        badge(`${activas}/${fuentes.length} activa(s)`, "info")),
+      h("p", { class: "muted pequeño" },
+        "Estas son las páginas del scraping de ciberseguridad, incluida CVE.org. " +
+        "Puedes editar el nombre y el enlace, apagar una página o añadir otra. El cambio queda guardado para las próximas ejecuciones."),
+      tabla([
+        { titulo: "Activa", valor: (f) => f._activa },
+        { titulo: "Fuente", valor: (f) => f._nombre },
+        { titulo: "Qué trae", valor: (f) => f._que },
+        { titulo: "Página", valor: (f) => f._url },
+        { titulo: "Uso", valor: (f) => f._uso },
+        { titulo: "", valor: (f) => f._acc },
+      ], filas, { vacioTexto: "Sin páginas. Añade la primera abajo." }),
+      h("div", { class: "fila", style: { gap: "8px", flexWrap: "wrap", alignItems: "end" } },
+        campo("Nombre", nombre), campo("Página", url), campo("Qué trae", que), campo("Enlace de consulta", consulta),
+        h("button", { class: "btn btn-sm", type: "button", onclick: async () => {
+          if (!nombre.value.trim() || !url.value.trim()) { toast("Escribe nombre y URL de la página.", "error"); return; }
+          try {
+            const vista = await post("/api/ciber/fuentes", {
+              nombre: nombre.value.trim(), url: url.value.trim(), que: que.value.trim(),
+              url_consulta: consulta.value.trim(), tipo: "Otra",
+            });
+            fuentes = vista.fuentes || [];
+            nombre.value = url.value = que.value = consulta.value = "";
+            toast("Página guardada: se consultará en las próximas ejecuciones.", "ok");
+            pintar();
+            alCambiar?.(fuentes);
+          } catch (e) { toast(e.message, "error"); }
+        } }, "+ Añadir página")));
+  }
+  pintar();
+  return zona;
+}
+
 export async function render(cont) {
   const zonaAgenda = h("div", {});
   const zonaDest = h("div", {});
+  const zonaFuentes = h("div", {});
   const zonaPanel = h("div", {}, cargando());
   const zonaTarea = h("div", {});
   const zonaResumen = h("div", {});
@@ -291,7 +544,7 @@ export async function render(cont) {
 
   cont.append(
     cabecera("Ciberseguridad", "Elige la categoría en el menú de la izquierda (lenguajes, sistemas, plataformas…). Aquí vigilas vulnerabilidades: programa día/hora o intervalo, o corre a mano cuando quieras."),
-    zonaAgenda, zonaDest, zonaPanel, zonaTarea, zonaResumen);
+    zonaAgenda, zonaDest, zonaFuentes, zonaPanel, zonaTarea, zonaResumen);
 
   function catActiva() {
     const id = estado.ciberCatId || "lenguajes";
@@ -367,7 +620,6 @@ export async function render(cont) {
       }, () => zonaForm.replaceChildren()));
     });
 
-    const fuentes = infoEstado?.fuentes || [];
     zonaPanel.replaceChildren(h("div", { class: "pila" },
       h("div", { class: "card pila-sm" },
         h("div", { class: "card-cab" },
@@ -414,7 +666,7 @@ export async function render(cont) {
       h("div", { class: "card pila" },
         h("h2", {}, "Palabras clave de búsqueda"),
         h("p", { class: "muted pequeño" },
-          "Añade productos o términos nuevos (p. ej. una librería) y el monitor los cruzará contra NVD/KEV en la próxima corrida."),
+          "Añade productos o términos nuevos (p. ej. una librería) y el monitor los cruzará contra NVD/KEV en la próxima ejecución."),
         bloquePalabrasClave({
           titulo: "Globales (todas las categorías)",
           lista: catalogo.palabras_clave_globales || [],
@@ -438,15 +690,7 @@ export async function render(cont) {
         h("p", { class: "muted pequeño" },
           "Tú escoges la franja: últimas X horas o un rango fecha-hora exacto (máx. 120 días por NVD). " +
           "Al terminar se actualiza el Excel acumulativo de gestión y se envía el correo a los destinatarios activos. " +
-          "«EN PELIGRO» = CVE crítica o en CISA KEV que coincide con un recurso: hay que confirmar la versión instalada, no es afectación confirmada.")),
-
-      fuentes.length ? h("div", { class: "card pila-sm" },
-        h("h2", {}, "Páginas confiables que se consultan"),
-        tabla([
-          { titulo: "Fuente", valor: (f) => f.nombre },
-          { titulo: "Qué trae", valor: (f) => f.que },
-          { titulo: "Página", valor: (f) => f.url },
-        ], fuentes, { vacioTexto: "—" })) : null));
+          "«EN PELIGRO» = CVE crítica o en CISA KEV que coincide con un recurso: hay que confirmar la versión instalada, no es afectación confirmada."))));
   }
 
   const onCat = () => pintarPanel();
@@ -464,6 +708,7 @@ export async function render(cont) {
     publicarCatalogo(catalogo);
     zonaAgenda.replaceChildren(bloqueAgenda(e.agenda || {}, e.destino || ""));
     zonaDest.replaceChildren(bloqueDestinatarios(e.destinatarios || { lista: [], activos: [] }, null));
+    zonaFuentes.replaceChildren(bloqueFuentes(e.fuentes || [], (lista) => { infoEstado.fuentes = lista; }));
     pintarPanel();
     pintarResumen(zonaResumen, e.ultimo);
   } catch (err) {

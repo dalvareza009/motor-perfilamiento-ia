@@ -26,7 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app import tareas  # noqa: I001  (primero: instala la captura de lo que imprimen los comandos)
 from app import (asesor, bonos_agenda, bonos_catalogo, bonos_correo, bonos_n8n, bonos_noticias, ciber_agenda, ciber_catalogo, ciber_n8n, ciber_vuln, conocimiento, contenido, deduplicacion, embeddings,
-                 facebook_pagina, governance, juridico_agenda, juridico_catalogo, juridico_correo, juridico_n8n, juridico_normas,
+                 ciber_destinatarios, ciber_fuentes, facebook_pagina, governance, juridico_agenda, juridico_catalogo, juridico_correo, juridico_n8n, juridico_normas,
                  ingesta_actividad, ingesta_linkedin, ingesta_perfiles, ingesta_web, mensajes, ollama_client,
                  perfil_redes, perfiles_catalogo, redes_seguidas, runtime_nube, segmentos, sesion_token,
                  vectorizar)
@@ -70,7 +70,7 @@ def _lanzar_ciber_agenda(agenda):
                         categoria_id=(agenda.get("categoria_id") or None),
                         enviar_correo=bool(agenda.get("enviar_correo", True)))
     tareas.lanzar("ciber_vuln",
-                  "Agenda ciber · corrida del día",
+                  "Agenda ciber · ejecución del día",
                   agenda.get("ultimo_usuario") or "agenda",
                   _correr_ciber, datos, {"usuario": "agenda", "rol": "ciber"})
 
@@ -712,8 +712,8 @@ def _resultado_fallido(datos, error):
             "generado_en": _dt.now().isoformat(timespec="seconds"),
             "analisis": {"corrida_fallida": True, "hay_relevancia": False, "por_bono": {},
                          "preguntas_pendientes": [], "fuente": "error",
-                         "resumen_ejecutivo": f"La corrida de scraping FALLO y no genero Excel: "
-                                              f"{type(error).__name__}: {error}. Repite la corrida "
+                         "resumen_ejecutivo": f"La ejecución de scraping FALLÓ y no genero Excel: "
+                                              f"{type(error).__name__}: {error}. Repite la ejecución "
                                               "con el boton manual de la vista de bonos."}}
 
 
@@ -940,7 +940,7 @@ def bonos_ultimo(s=Depends(sesion)):
     _exigir_bonos(s)
     ultimo = bonos_noticias.leer_ultimo()
     if not ultimo:
-        raise HTTPException(404, "Todavia no hay ninguna corrida del monitor de bonos.")
+        raise HTTPException(404, "Todavía no hay ninguna ejecución del monitor de bonos.")
     return ultimo
 
 
@@ -974,10 +974,10 @@ def _correr_ciber(tarea, datos, sesion_datos):
         horas_ventana=datos.horas_ventana, categoria_id=datos.categoria_id,
         limite_recursos=datos.limite_recursos, tarea=tarea, enviar=False,
         fecha_desde=datos.fecha_desde, fecha_hasta=datos.fecha_hasta)
-    destino_activo = bonos_correo.destino()
+    destino_activo = ciber_destinatarios.destino()
     if not datos.enviar_correo:
         correo = {"enviado": False, "destino": destino_activo,
-                  "motivo": "Envío desactivado en esta corrida."}
+                  "motivo": "Envío desactivado en esta ejecución."}
         n8n_res = None
     elif not destino_activo:
         # Sin destinatarios NO hay correo, aunque n8n responda 200: ese
@@ -992,8 +992,8 @@ def _correr_ciber(tarea, datos, sesion_datos):
                            "motivo": f"Activación n8n falló: {type(e).__name__}: {e}"}
         correo = {"enviado": False, "destino": "", "transporte": "n8n", "n8n": n8n_res,
                   "motivo": "Sin destinatarios activos: el correo NO salió. Agrega y activa "
-                            "al menos un correo en Ciberseguridad → «Correo de la corrida» "
-                            "(se guarda y se reutiliza en cada corrida)."}
+                            "al menos un correo en Ciberseguridad → «Correo de la ejecución» "
+                            "(se guarda y se reutiliza en cada ejecución)."}
     elif ciber_n8n.via() == "n8n" and ciber_n8n.webhook_configurado():
         # Correo + Teams salen desde el flujo n8n de Ciber. Si el POST
         # falla, respaldo directo por Outlook/SMTP (no se pierde el correo).
@@ -1015,7 +1015,8 @@ def _correr_ciber(tarea, datos, sesion_datos):
         n8n_res = None
         if ciber_n8n.webhook_configurado():
             try:
-                n8n_res = ciber_n8n.entregar(resultado, correo_desde_n8n=False)
+                # Si Outlook/SMTP falla, n8n envía el correo como respaldo.
+                n8n_res = ciber_n8n.entregar(resultado, correo_desde_n8n=not correo.get("enviado"))
             except Exception as e:
                 n8n_res = {"enviado": False, "transporte": "n8n",
                            "motivo": f"Aviso Teams fallo: {type(e).__name__}: {e}"}
@@ -1066,26 +1067,88 @@ def ciber_agenda_guardar(datos: AgendaCiber, s=Depends(sesion)):
     return ciber_agenda.vista()
 
 
+class DestinatariosCiber(BaseModel):
+    grupos: list[dict] = []
+
+
 @app.get("/api/ciber/destinatarios")
 def ciber_destinatarios_ver(s=Depends(sesion)):
     _exigir_ciber(s)
-    return bonos_correo.leer_destinatarios()
+    return {**ciber_destinatarios.leer(), "destino": ciber_destinatarios.destino()}
 
 
 @app.put("/api/ciber/destinatarios")
-def ciber_destinatarios_guardar(datos: DestinatariosBonos, s=Depends(sesion)):
+def ciber_destinatarios_guardar(datos: DestinatariosCiber, s=Depends(sesion)):
     _exigir_ciber(s)
-    return bonos_correo.guardar_destinatarios(datos.model_dump())
+    guardado = ciber_destinatarios.guardar(datos.model_dump())
+    return {**guardado, "destino": ciber_destinatarios.destino()}
+
+
+class FuenteCiberIn(BaseModel):
+    nombre: str
+    url: str
+    que: str = ""
+    url_consulta: str = ""
+    tipo: str = "Otra"
+
+
+class FuenteCiberActivaIn(BaseModel):
+    activa: bool = True
+
+
+@app.get("/api/ciber/fuentes")
+def ciber_fuentes_ver(s=Depends(sesion)):
+    _exigir_ciber(s)
+    return ciber_fuentes.vista()
+
+
+@app.post("/api/ciber/fuentes")
+def ciber_fuente_agregar(datos: FuenteCiberIn, s=Depends(sesion)):
+    _exigir_ciber(s)
+    try:
+        ciber_fuentes.agregar(datos.nombre, datos.url, datos.que, datos.url_consulta, datos.tipo)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return ciber_fuentes.vista()
+
+
+@app.put("/api/ciber/fuentes/{fid}")
+def ciber_fuente_editar(fid: str, datos: FuenteCiberIn, s=Depends(sesion)):
+    _exigir_ciber(s)
+    try:
+        ciber_fuentes.actualizar(fid, datos.nombre, datos.url, datos.que, datos.url_consulta, datos.tipo)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return ciber_fuentes.vista()
+
+
+@app.put("/api/ciber/fuentes/{fid}/activa")
+def ciber_fuente_activa(fid: str, datos: FuenteCiberActivaIn, s=Depends(sesion)):
+    _exigir_ciber(s)
+    try:
+        ciber_fuentes.activar(fid, datos.activa)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return ciber_fuentes.vista()
+
+
+@app.delete("/api/ciber/fuentes/{fid}")
+def ciber_fuente_borrar(fid: str, s=Depends(sesion)):
+    _exigir_ciber(s)
+    try:
+        ciber_fuentes.eliminar(fid)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return ciber_fuentes.vista()
 
 
 @app.get("/api/ciber/estado")
 def ciber_estado(s=Depends(sesion)):
     _exigir_ciber(s)
-    return {"destino": bonos_correo.destino(), "destinatarios": bonos_correo.leer_destinatarios(),
+    return {"destino": ciber_destinatarios.destino(), "destinatarios": ciber_destinatarios.leer(),
             "catalogo": ciber_catalogo.vista(),
             "agenda": ciber_agenda.vista(), "ultimo": ciber_vuln.leer_ultimo(),
-            "fuentes": [{"nombre": n, "url": u, "que": q, "tipo": t}
-                        for n, u, q, t in ciber_vuln.FUENTES]}
+            "fuentes": ciber_fuentes.vista()["fuentes"]}
 
 
 @app.get("/api/ciber/catalogo")
@@ -1173,7 +1236,7 @@ def ciber_ultimo(s=Depends(sesion)):
     _exigir_ciber(s)
     ultimo = ciber_vuln.leer_ultimo()
     if not ultimo:
-        raise HTTPException(404, "Todavía no hay ninguna corrida de ciberseguridad.")
+        raise HTTPException(404, "Todavía no hay ninguna ejecución de ciberseguridad.")
     return ultimo
 
 
@@ -1205,7 +1268,7 @@ def _correr_juridico(tarea, datos, sesion_datos):
     destino_activo = juridico_correo.destino()
     if not datos.enviar_correo:
         correo = {"enviado": False, "destino": destino_activo,
-                  "motivo": "Envío desactivado en esta corrida."}
+                  "motivo": "Envío desactivado en esta ejecución."}
     elif not destino_activo:
         # Sin destinatarios NO hay correo, aunque n8n responda 200: ese
         # 200 solo confirma que el webhook recibio, no que haya enviado.
@@ -1220,7 +1283,7 @@ def _correr_juridico(tarea, datos, sesion_datos):
         correo = {"enviado": False, "destino": "", "transporte": "n8n", "n8n": n8n_res,
                   "motivo": "Sin destinatarios activos de Alta Gerencia: el correo NO salió. "
                             "Agrega y activa al menos un correo en Jurídico → «Correo a "
-                            "Alta Gerencia» (se guarda y se reutiliza en cada corrida)."}
+                            "Alta Gerencia» (se guarda y se reutiliza en cada ejecución)."}
     elif juridico_n8n.via() == "n8n" and juridico_n8n.webhook_configurado():
         # El correo a Alta Gerencia sale desde el flujo n8n de Juridico.
         # Si el POST falla, respaldo directo por Outlook/SMTP del motor.
@@ -1400,7 +1463,7 @@ def juridico_ultimo(s=Depends(sesion)):
     _exigir_juridico(s)
     ultimo = juridico_normas.leer_ultimo()
     if not ultimo:
-        raise HTTPException(404, "Todavía no hay ninguna corrida de Scraping Jurídico.")
+        raise HTTPException(404, "Todavía no hay ninguna ejecución de Scraping Jurídico.")
     return ultimo
 
 

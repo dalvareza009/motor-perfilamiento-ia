@@ -2,7 +2,8 @@
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
 
-Write-Host "=== Motor de perfilamiento IA — preparar equipo ==="
+Write-Host "=== Agente de Web Scraping - Global Seguros: preparar equipo ==="
+Write-Host "Repositorio: https://github.com/dalvareza009/motor-perfilamiento-ia"
 
 $py = Get-Command python -ErrorAction SilentlyContinue
 if (-not $py) {
@@ -87,6 +88,14 @@ if (-not $ollama) {
 }
 
 Write-Host ""
-Write-Host "Listo. Arranca con scripts\iniciar.ps1"
-Write-Host "Luego abre http://127.0.0.1:8000"
-Write-Host "Clave: la de DEMO_CLAVE en .env (por defecto jefe-prueba-2026). Rol: Administrador."
+if ($ollama -and (Test-Path "modelos\financiero\bonos_viales.Modelfile")) {
+    Write-Host "Creando el modelo local de analisis de bonos ..."
+    ollama create bonos-viales -f modelos\financiero\bonos_viales.Modelfile
+}
+
+Write-Host ""
+Write-Host "Listo. Arranca con ENCENDER_MOTOR.bat o scripts\iniciar.ps1"
+Write-Host "Luego abre http://127.0.0.1:8000 y elige el scraping."
+Write-Host "En Mercadeo, la clave es la de DEMO_CLAVE en .env (por defecto jefe-prueba-2026)."
+Write-Host "Instructivo completo: INSTALAR.md"
+Write-Host "Repositorio: https://github.com/dalvareza009/motor-perfilamiento-ia"

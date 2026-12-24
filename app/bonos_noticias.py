@@ -1325,9 +1325,9 @@ def ejecutar(dias=7, limite_consultas=None, pausa_segundos=18.0, tarea=None, max
         motivo = ("Google bloqueo las consultas (HTTP 429) incluso tras esperar y reintentar"
                   if analisis["bloqueado_por_google"] else "algunas consultas fallaron")
         analisis["resumen_ejecutivo"] = (
-            f"ATENCION: corrida INCOMPLETA, solo {ok} de {programadas} consultas se ejecutaron "
+            f"ATENCIÓN: ejecución INCOMPLETA, solo {ok} de {programadas} consultas se ejecutaron "
             f"({motivo}). Las conclusiones de abajo no cubren toda la cartera; conviene repetir "
-            "la corrida con el boton manual mas tarde; no significa que la semana no tuviera "
+            "la ejecución con el botón manual más tarde; no significa que la semana no tuviera "
             "noticias. " + (analisis.get("resumen_ejecutivo") or ""))
 
     tablas = _armar_tablas(noticias, relaciones, control, bonos, inicio, fin, analisis, descartadas)

@@ -28,6 +28,11 @@ import subprocess
 from email.message import EmailMessage
 from pathlib import Path
 
+try:
+    from app import correo_estilo
+except ImportError:
+    import correo_estilo  # type: ignore
+
 _ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 _RUTA_DEST = Path(__file__).resolve().parents[1] / "resultados_noticias_bonos" / "destinatarios.json"
 _EMAIL_RE = re.compile(r"^[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}$", re.I)
@@ -202,12 +207,13 @@ def _enviar_outlook(resultado, destinatario=None):
     quien = str(msg["To"])
     cuerpo = msg.get_body(preferencelist=("plain",)).get_content()
     carpeta = Path(resultado["carpeta"]); carpeta.mkdir(parents=True, exist_ok=True)
-    cuerpo_ruta = carpeta / "correo_cuerpo.txt"
-    cuerpo_ruta.write_text(cuerpo, encoding="utf-8")
+    (carpeta / "correo_cuerpo.txt").write_text(cuerpo, encoding="utf-8")
+    cuerpo_ruta = carpeta / "correo_bonos.html"
+    cuerpo_ruta.write_text(construir_html(resultado), encoding="utf-8")
     ps_ruta = carpeta / "correo_outlook.ps1"
-    ps_ruta.write_text(_PS_OUTLOOK, encoding="utf-8-sig")
+    ps_ruta.write_text(correo_estilo.PS_OUTLOOK_HTML, encoding="utf-8-sig")
     args = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ps_ruta),
-            "-Para", quien, "-Asunto", str(msg["Subject"]), "-CuerpoArchivo", str(cuerpo_ruta)]
+            "-Para", quien, "-Asunto", str(msg["Subject"]), "-CuerpoHtmlArchivo", str(cuerpo_ruta)]
     excel = Path(resultado["excel"])
     if excel.is_file():
         args += ["-Adjunto", str(excel)]
@@ -224,10 +230,55 @@ def _enviar_outlook(resultado, destinatario=None):
 
 def estado_asunto(a):
     if a.get("corrida_fallida"):
-        return "CORRIDA FALLIDA, revisar"
+        return "EJECUCIÓN FALLIDA, revisar"
     if a.get("corrida_incompleta"):
-        return "corrida INCOMPLETA" + (" · hay señales relevantes" if a.get("hay_relevancia") else "")
+        return "ejecución INCOMPLETA" + (" · hay señales relevantes" if a.get("hay_relevancia") else "")
     return "hay señales relevantes" if a.get("hay_relevancia") else "sin nada relevante esta semana"
+
+
+def _nivel_texto(nivel):
+    return str(nivel or "sin evidencia").replace("_", " ").capitalize()
+
+
+def construir_html(resultado):
+    """HTML del correo de bonos con la plantilla común."""
+    a = resultado["analisis"]
+    bonos = sorted(a.get("por_bono", []), key=lambda p: p.get("nivel") != "relevante")
+    relevantes = sum(1 for p in bonos if p.get("nivel") == "relevante")
+    if a.get("corrida_fallida") or a.get("corrida_incompleta"):
+        intro = f"<p><b>{correo_estilo.esc(estado_asunto(a))}</b></p>"
+    else:
+        intro = (f"<p>Se identificaron <b>{relevantes} bono(s) con señales relevantes</b> "
+                 f"para el pago a los tenedores, de {len(bonos)} bono(s) vigilados.</p>")
+    intro += f"<p>{correo_estilo.texto_con_enlaces(a.get('resumen_ejecutivo', ''))}</p>"
+    generado = str(resultado.get("generado_en") or "").replace("T", " ")
+    meta = (f"{'Scraping hecho el ' + generado + ' (Colombia) · ' if generado else ''}"
+            f"Franja consultada: {resultado['inicio']} a {resultado['fin']} · "
+            "Va adjunto el Excel con el detalle.")
+    bloques = []
+    for p in bonos:
+        bloques.append(correo_estilo.tarjeta(
+            f"Bono {p.get('codigo', '')}",
+            franja=[("Nivel", _nivel_texto(p.get("nivel")), True)],
+            filas=[("Qué cambió", p.get("que_cambio")),
+                   ("Por qué importa para el pago", p.get("por_que_importa")),
+                   ("Evidencias", "\n".join(str(e) for e in (p.get("evidencias") or [])[:3])),
+                   ("Próximo hito", p.get("proximo_hito") or "No consta")]))
+    preguntas = a.get("preguntas_pendientes") or []
+    if preguntas:
+        bloques.append(correo_estilo.cuadro_resumen(
+            "Preguntas pendientes", ["Pregunta"], [[q] for q in preguntas]))
+    consultas = a.get("consultas") or {}
+    bloques.append(correo_estilo.cuadro_resumen(
+        "Cifras de la ejecución", ["Indicador", "Valor"],
+        [["Noticias únicas", a.get("noticias_unicas", 0)],
+         ["Relaciones noticia-bono", a.get("relaciones", 0)],
+         ["Consultas", ", ".join(f"{k}: {v}" for k, v in consultas.items()) or "—"]]))
+    return correo_estilo.documento(
+        f"Monitor de bonos viales — {resultado['inicio']} a {resultado['fin']}",
+        intro, meta, bloques,
+        "Mensaje generado automáticamente por Scraping Financiero. "
+        "Verifique cada noticia en su fuente antes de actuar.")
 
 
 def construir(resultado, destinatario=None):
@@ -268,9 +319,7 @@ def construir(resultado, destinatario=None):
                "Va adjunto el Excel con Resumen, Noticias_por_bono, Noticias_unicas, Consultas y Resumen_semanal."]
     texto = "\n".join(lineas)
     msg.set_content(texto)
-    html = "<html><body><pre style='font-family:Segoe UI,Arial,sans-serif;white-space:pre-wrap'>" \
-           + texto.replace("&", "&amp;").replace("<", "&lt;") + "</pre></body></html>"
-    msg.add_alternative(html, subtype="html")
+    msg.add_alternative(construir_html(resultado), subtype="html")
 
     ruta_excel = Path(resultado["excel"])
     if ruta_excel.is_file() and ruta_excel.suffix == ".xlsx":

@@ -1,6 +1,8 @@
-# Ejecutar el motor en local junto a Vercel
+# Agente de Web Scraping · Global Seguros — ejecución local junto a Vercel
 
-Guía para levantar la solución **en este computador**, extraer perfiles autorizados con Google Chrome y guardar los hechos en la misma base que usa Vercel.
+Guía para levantar el **Agente de Web Scraping · Global Seguros** **en este computador**, extraer perfiles autorizados con Google Chrome y guardar los hechos en la misma base que usa Vercel.
+
+El instructivo completo de instalación y uso de Mercadeo, Financiero, Ciberseguridad y Jurídico está en [INSTALAR.md](INSTALAR.md).
 
 - Aplicación: https://motor-perfilamiento-ia.vercel.app
 - Repositorio: https://github.com/dalvareza009/motor-perfilamiento-ia

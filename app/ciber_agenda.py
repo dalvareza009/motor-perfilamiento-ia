@@ -154,15 +154,15 @@ def _proxima(datos, ahora=None):
 
 def _descripcion(datos):
     if not datos["activo"]:
-        return "Agenda apagada: solo corrida manual con «Ejecutar ahora»."
+        return "Agenda apagada: solo ejecución manual con «Ejecutar ahora»."
     if datos["modo"] == "diario":
         return (f"Diario a las {', '.join(datos['horas']) or '—'} (Colombia), "
-                f"ventana de {datos['horas_ventana']} h por corrida.")
+                f"ventana de {datos['horas_ventana']} h por ejecución.")
     if datos["modo"] == "semanal":
         dias = ", ".join(DIAS[d] for d in datos["dias"]) or "—"
         return (f"Semanal: {dias} a las {datos['hora_semanal']} (Colombia), "
-                f"ventana de {datos['horas_ventana']} h por corrida.")
-    return (f"Cada {datos['cada_horas']} h, ventana de {datos['horas_ventana']} h por corrida.")
+                f"ventana de {datos['horas_ventana']} h por ejecución.")
+    return (f"Cada {datos['cada_horas']} h, ventana de {datos['horas_ventana']} h por ejecución.")
 
 
 def vista():

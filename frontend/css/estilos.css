@@ -189,7 +189,7 @@ ul { margin: 0; padding-left: 18px; }
 .btn-primario.cargando::after { border-color: #fff transparent #fff transparent; }
 
 /* ------------------------------------------------------------ formularios */
-input[type=text], input[type=search], input[type=number], input:not([type]), select, textarea {
+input[type=text], input[type=email], input[type=search], input[type=number], input:not([type]), select, textarea {
   width: 100%; padding: 9px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
   background: #fdfefe; color: var(--text); min-width: 0;
   transition: border-color .15s, box-shadow .15s;
@@ -677,4 +677,70 @@ details > summary { cursor: pointer; color: var(--text-2); font-weight: 550; use
   .kpi { padding: 12px; }
   .kpi .valor { font-size: 22px; }
   .chat-panel { height: calc(100vh - 54px - 48px); }
+}
+
+/* ------------------------------------------- destinatarios por grupos (Ciber) */
+.dest-resumen {
+  padding: 10px 14px; border-radius: var(--radius-sm); font-size: 13px;
+  background: var(--ok-soft); color: var(--text); border: 1px solid rgba(23, 128, 61, .18);
+  overflow-wrap: anywhere;
+}
+.dest-resumen-vacio { background: var(--danger-soft); border-color: rgba(194, 58, 47, .2); }
+.dest-grupos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+.dest-grupo {
+  background: var(--surface); border: 1px solid var(--blue-200); border-radius: 12px;
+  overflow: hidden; display: flex; flex-direction: column;
+}
+.dest-desplegar {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  border: 0; border-bottom: 1px solid var(--blue-100); background: var(--blue-50);
+  color: var(--blue-800); font: inherit; font-size: 13px; font-weight: 600;
+  padding: 8px 12px; cursor: pointer; text-align: left;
+}
+.dest-desplegar:hover { background: var(--blue-100); }
+.dest-grupo-activo { border-color: var(--blue-500); box-shadow: 0 0 0 2px var(--blue-100); }
+.dest-grupo-cab {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px;
+  background: linear-gradient(90deg, var(--blue-800), var(--blue-700)); color: #fff;
+}
+.dest-grupo-cab .muted { color: var(--blue-200) !important; }
+.dest-grupo-cab .btn { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .35); color: #fff; }
+.dest-grupo-cab .btn:hover:not(:disabled) { background: rgba(255, 255, 255, .24); transform: none; }
+.dest-grupo-cab .btn-peligro-suave { color: #ffd9d5; }
+.dest-grupo-cab input[type=text] { background: #fff; color: var(--text); }
+.dest-grupo-titulo { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; cursor: pointer; }
+.dest-grupo-titulo input { width: 16px; height: 16px; accent-color: var(--blue-400); margin: 0; }
+.dest-grupo-titulo b { font-size: 14.5px; line-height: 1.25; }
+.dest-grupo-titulo .pequeño { white-space: nowrap; }
+.dest-grupo-cab .dest-acciones { flex-shrink: 0; }
+.dest-miembros { display: flex; flex-direction: column; }
+.dest-miembro {
+  display: grid; grid-template-columns: 18px minmax(0, .8fr) minmax(0, 1.3fr) auto;
+  gap: 8px; align-items: center; padding: 8px 12px; font-size: 13px;
+  border-bottom: 1px solid var(--blue-100);
+}
+.dest-miembro input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--primary); margin: 0; }
+.dest-miembro.dest-activo { background: var(--blue-50); }
+.dest-nombre { font-weight: 600; overflow-wrap: anywhere; }
+.dest-correo { color: var(--text-2); overflow-wrap: break-word; }
+.dest-acciones { display: flex; gap: 6px; justify-content: flex-end; }
+.dest-editando { background: var(--blue-100); }
+.dest-editando input { padding: 6px 9px; font-size: 13px; }
+.dest-vacio { padding: 10px 12px; margin: 0; }
+.dest-agregar {
+  display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.3fr) auto;
+  gap: 8px; padding: 10px 12px; background: var(--surface-2); margin-top: auto;
+}
+.dest-agregar input { padding: 6px 9px; font-size: 13px; }
+.dest-nuevo-grupo {
+  display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  padding-top: 12px; border-top: 1px dashed var(--border-strong);
+}
+.dest-pendiente { color: var(--warn); font-weight: 600; }
+@media (max-width: 720px) {
+  .dest-miembro { grid-template-columns: 18px minmax(0, 1fr) auto; }
+  .dest-miembro .dest-correo { grid-column: 2; }
+  .dest-miembro .dest-acciones { grid-column: 3; grid-row: 1 / span 2; }
+  .dest-agregar { grid-template-columns: minmax(0, 1fr) auto; }
+  .dest-agregar input[type=email] { grid-column: 1; }
 }

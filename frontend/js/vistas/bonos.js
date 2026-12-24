@@ -23,7 +23,7 @@ async function descargarExcel() {
 
 function pintarResumen(zona, resultado) {
   if (!resultado) {
-    zona.replaceChildren(alerta("Todavía no hay ninguna corrida. Ejecuta la primera con el botón de arriba.", "info"));
+    zona.replaceChildren(alerta("Todavía no hay ninguna ejecución. Ejecuta la primera con el botón de arriba.", "info"));
     return;
   }
   const a = resultado.analisis || {};
@@ -42,7 +42,7 @@ function pintarResumen(zona, resultado) {
         : correo.transporte === "outlook"
           ? `✉ Correo enviado por Outlook a ${correo.destino} (con el Excel adjunto).`
           : `✉ Correo enviado (${correo.transporte}) a ${correo.destino}.`) : null,
-      h("button", { class: "btn", onclick: descargarExcel }, icono("mail"), "Descargar Excel de esta corrida")),
+      h("button", { class: "btn", onclick: descargarExcel }, icono("mail"), "Descargar Excel de esta ejecución")),
     h("div", { class: "card pila-sm" }, h("h2", {}, "Por bono"),
       tabla([
         { titulo: "Bono", valor: (p) => `${p.codigo}` },
@@ -139,7 +139,7 @@ function bloqueDestinatarios(inicial) {
 
   return h("div", { class: "card pila" },
     h("div", { class: "card-cab" },
-      h("h2", {}, "Correo de la corrida"),
+      h("h2", {}, "Correo de la ejecución"),
       badge("Persistente", "info")),
     h("p", { class: "muted pequeño" },
       "Añade o quita correos de la lista y marca a quién se envía esta semana. "
@@ -197,8 +197,8 @@ function calendario(zona, agenda, destinatarios) {
     h("div", { class: "card pila" },
       h("div", { class: "card-cab" }, h("h2", {}, "Programación semanal automática"),
         agenda.activo ? badge("Activa", "ok") : badge("Apagada", "info")),
-      h("p", { class: "muted pequeño" }, "Solo para la corrida recurrente. Las categorías y bonos se gestionan en el menú de la izquierda."),
-      h("label", { class: "fila pequeño", style: { gap: "6px" } }, activo, "Activar corrida automática semanal"),
+      h("p", { class: "muted pequeño" }, "Solo para la ejecución recurrente. Las categorías y bonos se gestionan en el menú de la izquierda."),
+      h("label", { class: "fila pequeño", style: { gap: "6px" } }, activo, "Activar ejecución automática semanal"),
       campo("Día de la semana", dias),
       h("div", { class: "fila", style: { gap: "16px", flexWrap: "wrap", alignItems: "end" } },
         campo("Hora (Colombia)", hora)),

@@ -180,3 +180,5 @@ curl -X POST "https://<tu-instancia>/webhook-test/juridico-vigilancia-normativa"
 | `destino` vacío | No hay destinatarios activos en Jurídico → «Correo a Alta Gerencia» |
 | Se mezcló con otro scraping | Pegaste la URL/path de `bonos-semanales` o `ciber-vulnerabilidades` |
 | n8n responde 200 pero no llega correo | El nodo de correo falló (credencial/destino): revisa la ejecución en n8n; el 200 solo confirma recepción del webhook |
+
+Repositorio en GitHub: https://github.com/dalvareza009/motor-perfilamiento-ia

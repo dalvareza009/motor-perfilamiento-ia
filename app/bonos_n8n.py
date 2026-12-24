@@ -70,6 +70,8 @@ def construir_payload(resultado):
         "excel_nombre": ruta_excel.name,
         "excel_base64": excel_b64,
         "excel_ruta_local": str(ruta_excel),
+        # Correo ya armado con la plantilla común de los scrapings.
+        "html_correo": bonos_correo.construir_html(resultado),
     }
 
 
@@ -133,7 +135,7 @@ def entregar_siempre(resultado):
     hace Outlook de escritorio; n8n sigue recibiendo la activacion.
 
     BONOS_CORREO_VIA:
-      outlook (defecto) → Outlook manda el correo; n8n solo se activa
+      outlook (defecto) → Outlook manda el correo; n8n solo si Outlook falla
       n8n               → solo n8n (con respaldo Outlook si el POST falla)
       ambos             → Outlook y n8n (puede llegar el correo dos veces)
     """
@@ -143,14 +145,6 @@ def entregar_siempre(resultado):
 
     if via in ("n8n", "ambos"):
         n8n_res = entregar(resultado)
-    elif via == "outlook":
-        # Activamos n8n igual, para que el flujo quede registrado, pero el
-        # correo lo manda Outlook.
-        try:
-            n8n_res = entregar(resultado)
-        except Exception as e:
-            n8n_res = {"enviado": False, "transporte": "n8n", "destino": destino(),
-                       "motivo": f"Activacion n8n fallo: {type(e).__name__}: {e}"}
 
     if via in ("outlook", "ambos") or (
             via == "n8n" and not (n8n_res or {}).get("enviado")
@@ -161,19 +155,25 @@ def entregar_siempre(resultado):
             print("Enviando correo por Outlook (via garantizada)…")
         out_res = _enviar_outlook(resultado)
 
+    # En modo outlook, n8n queda como respaldo: activarlo siempre
+    # mandaba un segundo correo con el diseño del flujo.
+    if via == "outlook" and not (out_res or {}).get("enviado") and webhook_configurado():
+        try:
+            n8n_res = entregar(resultado)
+        except Exception as e:
+            n8n_res = {"enviado": False, "transporte": "n8n", "destino": destino(),
+                       "motivo": f"Activacion n8n fallo: {type(e).__name__}: {e}"}
+
     if via == "outlook":
         res = out_res or {"enviado": False, "destino": destino(),
                           "motivo": "No se intento Outlook."}
         res["n8n"] = n8n_res
         if out_res and out_res.get("enviado"):
-            n8n_ok = (n8n_res or {}).get("enviado")
-            res["motivo"] = (
-                f"Correo enviado por Outlook a {out_res.get('destino')}. "
-                + ("n8n tambien recibio la activacion (HTTP 200); el correo sale de Outlook, "
-                   "no depende del nodo de correo de n8n."
-                   if n8n_ok else
-                   f"Activacion n8n: {(n8n_res or {}).get('motivo', 'no intentada')}"))
+            res["motivo"] = f"Correo enviado por Outlook a {out_res.get('destino')}."
             res["transporte"] = "outlook"
+        elif n8n_res:
+            res["motivo"] = f"{res.get('motivo', '')} · Respaldo n8n: {n8n_res.get('motivo', '')}"
+            res["enviado"] = bool(n8n_res.get("enviado"))
     elif via == "ambos":
         res = {
             "enviado": bool((out_res or {}).get("enviado") or (n8n_res or {}).get("enviado")),

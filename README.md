@@ -98,13 +98,13 @@ El catálogo de bonos, las consultas y las palabras clave se editan desde la vis
 | --- | --- |
 | `app/bonos_noticias.py` | Consulta de noticias, filtro de pertinencia, lectura de artículos, análisis y Excel. |
 | `app/bonos_catalogo.py` | Catálogo editable de categorías y bonos. |
-| `app/bonos_agenda.py` | Programación de las corridas. |
+| `app/bonos_agenda.py` | Programación de las ejecuciones. |
 | `app/bonos_correo.py` | Destinatarios y preparación del correo. |
 | `app/bonos_n8n.py` | Envío del resultado al flujo de n8n. |
 | `frontend/js/vistas/bonos.js` | Vista de Financiero. |
 | `modelos/financiero/bonos_viales.Modelfile` | Definición del modelo local de análisis de bonos. |
 | `n8n/financiero/flujo_bonos_semanales.json` | Flujo de n8n que recibe el resultado y envía el correo. |
-| `resultados_noticias_bonos/` | Resultados de cada corrida. Se guarda solo en el equipo y no se sube al repositorio. |
+| `resultados_noticias_bonos/` | Resultados de cada ejecución. Se guarda solo en el equipo y no se sube al repositorio. |
 
 Para crear el modelo local:
 
@@ -120,9 +120,13 @@ Vigila las vulnerabilidades publicadas que pueden afectar los recursos tecnológ
 
 ### Fuentes
 
-- **NVD (NIST):** vulnerabilidades CVE publicadas o modificadas en el periodo consultado.
+Las páginas del scraping se ven siempre en la vista de Ciberseguridad, en **Páginas del scraping**. Allí se pueden editar, activar, apagar, eliminar o añadir. El cambio queda guardado para las ejecuciones siguientes.
+
+- **NVD (NIST):** vulnerabilidades CVE publicadas en el periodo consultado.
+- **CVE.org:** registro oficial de CVE recién publicados.
 - **CISA KEV:** catálogo de vulnerabilidades que se sabe que están siendo explotadas.
 - **Boletines de CISA:** avisos que mencionan los recursos vigilados.
+- **Páginas de fabricante y ColCERT:** quedan en la lista como referencia editable del catálogo.
 
 ### Recursos vigilados
 
@@ -140,21 +144,23 @@ Cada vulnerabilidad se cruza con los recursos del catálogo. Cuando no se conoce
 
 El resultado actualiza el Excel acumulativo `Gestion_Vulnerabilidades_Boletines_Externos.xlsx`, con el registro de vulnerabilidades y los tiempos de atención según la criticidad, sin repetir CVE. El flujo de n8n de Ciberseguridad envía el correo con ese Excel y puede publicar el aviso en el grupo de Teams de Ciberseguridad.
 
-La corrida se puede ejecutar manualmente o programar por día, por semana o cada cierto número de horas.
+La ejecución se puede lanzar a mano o programar por día, por semana o cada cierto número de horas. Los destinatarios del correo se organizan por grupos.
 
 ### Archivos de Ciberseguridad
 
 | Ubicación | Contenido |
 | --- | --- |
-| `app/ciber_vuln.py` | Consulta de NVD y CISA, cruce con los recursos, nivel de peligro y Excel. |
+| `app/ciber_vuln.py` | Consulta de NVD, CVE.org y CISA, cruce con los recursos, nivel de peligro y Excel. |
+| `app/ciber_fuentes.py` | Lista editable de las páginas del scraping. |
 | `app/ciber_catalogo.py` | Catálogo editable de categorías, recursos y palabras clave. |
-| `app/ciber_agenda.py` | Programación de las corridas. |
+| `app/ciber_destinatarios.py` | Grupos y destinatarios del correo de Ciberseguridad. |
+| `app/ciber_agenda.py` | Programación de las ejecuciones. |
 | `app/ciber_n8n.py` | Envío del resultado al flujo de n8n. |
 | `frontend/js/vistas/ciber.js` | Vista de Ciberseguridad. |
 | `configuracion/ciberseguridad/catalogo.json` | Categorías y recursos vigilados. |
 | `n8n/ciberseguridad/flujo_vulnerabilidades.json` | Flujo de n8n para el correo y el aviso en Teams. |
 | `n8n/ciberseguridad/guia.md` | Pasos para importar y activar ese flujo. |
-| `resultados_ciberseguridad/` | Resultados de cada corrida y Excel acumulativo. Se guardan en el equipo. |
+| `resultados_ciberseguridad/` | Páginas, grupos, resultados de cada ejecución y Excel acumulativo. Se guardan en el equipo. |
 
 ---
 
@@ -202,7 +208,7 @@ Las normas sobre temas ajenos, como aranceles y aduanas de productos agropecuari
 - Enlace a la fuente oficial.
 - Indicación de si el contenido se pudo leer, incluido el reconocimiento de texto de documentos escaneados.
 
-Las novedades que ya se informaron en una corrida anterior se marcan como ya reportadas y no se repiten en el correo. Las que tienen una fecha de publicación fuera del periodo consultado se descartan.
+Las novedades que ya se informaron en una ejecución anterior se marcan como ya reportadas y no se repiten en el correo. Las que tienen una fecha de publicación fuera del periodo consultado se descartan.
 
 El correo a la Alta Gerencia presenta cada novedad con impacto en una tarjeta e incluye el enlace a la fuente. **Este correo no lleva archivos adjuntos.** El Excel de Vigilancia Normativa queda disponible como descarga dentro del agente.
 
@@ -213,14 +219,14 @@ El correo a la Alta Gerencia presenta cada novedad con impacto en una tarjeta e 
 | `app/juridico_normas.py` | Consulta de fuentes, lectura de documentos, fechas, clasificación por compañía y registro de novedades ya vistas. |
 | `app/juridico_ocr.ps1` | Lectura de texto en documentos escaneados. |
 | `app/juridico_catalogo.py` | Catálogo editable de fuentes y palabras clave. |
-| `app/juridico_agenda.py` | Programación de las corridas. |
+| `app/juridico_agenda.py` | Programación de las ejecuciones. |
 | `app/juridico_correo.py` | Formato del correo y destinatarios de Alta Gerencia. |
 | `app/juridico_n8n.py` | Envío del resultado al flujo de n8n. |
 | `frontend/js/vistas/juridico.js` | Vista de Jurídico. |
 | `configuracion/juridico/catalogo.json` | Fuentes oficiales consultadas y palabras clave. |
 | `n8n/juridico/flujo_vigilancia_normativa.json` | Flujo de n8n que envía el correo sin adjuntos. |
 | `n8n/juridico/guia.md` | Pasos para importar y activar ese flujo. |
-| `resultados_juridico/` | Resultados de cada corrida, Excel de Vigilancia Normativa, destinatarios e historial de novedades. Se guardan en el equipo. |
+| `resultados_juridico/` | Resultados de cada ejecución, Excel de Vigilancia Normativa, destinatarios e historial de novedades. Se guardan en el equipo. |
 
 ---
 
@@ -256,7 +262,7 @@ tests/                       Pruebas
 
 Los nombres de las carpetas indican el área o el tipo de contenido que guardan.
 
-Los resultados de las corridas se guardan en el equipo, en `resultados_noticias_bonos/`, `resultados_ciberseguridad/` y `resultados_juridico/`.
+Los resultados de las ejecuciones se guardan en el equipo, en `resultados_noticias_bonos/`, `resultados_ciberseguridad/` y `resultados_juridico/`.
 
 ## Envío de resultados con n8n
 
@@ -268,7 +274,7 @@ Financiero, Ciberseguridad y Jurídico entregan su resultado a un flujo propio d
 | Ciberseguridad | `n8n/ciberseguridad/flujo_vulnerabilidades.json` | `CIBER_N8N_WEBHOOK_URL` | Excel de vulnerabilidades |
 | Jurídico | `n8n/juridico/flujo_vigilancia_normativa.json` | `JURIDICO_N8N_WEBHOOK_URL` | Sin adjuntos |
 
-Las guías de importación están en `n8n/ciberseguridad/guia.md` y `n8n/juridico/guia.md`.
+Las guías de importación están en `n8n/ciberseguridad/guia.md` y `n8n/juridico/guia.md`. El envío sale por n8n. Cada flujo usa el HTML que prepara el agente, con las tarjetas azules del correo.
 
 ## Requisitos
 

@@ -28,3 +28,5 @@ Reglas operativas que el código ya asume:
 ## Nota
 
 Estos documentos no sustituyen un dictamen jurídico ni un DPA firmado. Tarifas y políticas pueden cambiar; verificar los enlaces oficiales citados en los PDF.
+
+Repositorio en GitHub: https://github.com/dalvareza009/motor-perfilamiento-ia
